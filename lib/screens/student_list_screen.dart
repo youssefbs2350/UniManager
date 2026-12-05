@@ -449,7 +449,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                     radius: 26,
                     backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
                     child: Text(
-                      '${student.prenom[0]}${student.nom[0]}',
+                      student.initials,
                       style: TextStyle(
                         color: isDark ? AppTheme.secondaryCyan : AppTheme.primaryBlue,
                         fontWeight: FontWeight.bold,

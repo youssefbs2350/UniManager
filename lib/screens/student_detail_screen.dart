@@ -444,7 +444,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                                   backgroundColor:
                                       AppTheme.secondaryCyan.withOpacity(0.2),
                                   child: Text(
-                                    '${student.prenom[0]}${student.nom[0]}',
+                                    student.initials,
                                     style: const TextStyle(
                                       fontSize: 26,
                                       fontWeight: FontWeight.bold,
@@ -839,269 +839,285 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
   }
 
   Widget _buildHistoryTab(Student student) {
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppTheme.primaryBlue,
-        icon: const Icon(Icons.calculate_outlined, color: Colors.white),
-        label: const Text(
-          'Valider résultat annuel',
-          style: TextStyle(color: Colors.white),
-        ),
-        onPressed: () => _showSimulateResultDialog(student),
-      ),
-      body: student.historique.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.history_edu, size: 56, color: Colors.grey.shade400),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Aucun relevé annuel publié',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Tant que le résultat n\'est pas publié, le statut reste "En cours".',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                  ),
-                ],
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
-              itemCount: student.historique.length,
-              itemBuilder: (context, index) {
-                final item = student.historique[index];
-                final isPassed = item.annualResult == AnnualResult.admis;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ExpansionTile(
-                    tilePadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    childrenPadding:
-                        const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    title: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppTheme.secondaryCyan.withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            item.academicYear,
-                            style: const TextStyle(
-                              color: AppTheme.secondaryCyan,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
+    final Widget content = student.historique.isEmpty
+        ? Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.history_edu, size: 56, color: Colors.grey.shade400),
+                const SizedBox(height: 12),
+                const Text(
+                  'Aucun relevé annuel publié',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Tant que le résultat n\'est pas publié, le statut reste "En cours".',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                ),
+              ],
+            ),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
+            itemCount: student.historique.length,
+            itemBuilder: (context, index) {
+              final item = student.historique[index];
+              final isPassed = item.annualResult == AnnualResult.admis;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ExpansionTile(
+                  tilePadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  title: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.secondaryCyan.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          item.academicYear,
+                          style: const TextStyle(
+                            color: AppTheme.secondaryCyan,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
                           ),
                         ),
-                        Row(
-                          children: [
-                            if (item.rank != null)
-                              Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.amber.withOpacity(0.18),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'Rang ${item.rank}/${item.totalStudents ?? "?"}',
-                                  style: const TextStyle(
-                                    color: Color(0xFFB45309),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
+                      ),
+                      Row(
+                        children: [
+                          if (item.rank != null)
                             Container(
+                              margin: const EdgeInsets.only(right: 8),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: (isPassed
-                                        ? AppTheme.statusActive
-                                        : AppTheme.statusError)
-                                    .withOpacity(0.14),
+                                color: Colors.amber.withOpacity(0.18),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                '${item.average.toStringAsFixed(2)}/20',
-                                style: TextStyle(
-                                  color: isPassed
-                                      ? AppTheme.statusActive
-                                      : AppTheme.statusError,
+                                'Rang ${item.rank}/${item.totalStudents ?? "?"}',
+                                style: const TextStyle(
+                                  color: Color(0xFFB45309),
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${item.level} - ${item.className}',
-                            style: const TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Mention : ${item.mention} • ${item.decision}',
-                            style: const TextStyle(fontSize: 12.5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (isPassed
+                                      ? AppTheme.statusActive
+                                      : AppTheme.statusError)
+                                  .withOpacity(0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${item.average.toStringAsFixed(2)}/20',
+                              style: TextStyle(
+                                color: isPassed
+                                    ? AppTheme.statusActive
+                                    : AppTheme.statusError,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
                         ],
                       ),
+                    ],
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${item.level} - ${item.className}',
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Mention : ${item.mention} • ${item.decision}',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ],
                     ),
-                    children: item.grades.isEmpty
-                        ? [
-                            const Text(
-                              'Détail des matières disponible après publication Module 4.',
-                              style: TextStyle(
-                                  fontSize: 12, color: Color(0xFF94A3B8)),
-                            )
-                          ]
-                        : [
-                            const Divider(),
-                            ...item.grades.map(
-                              (g) => Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${g.subjectCode} - ${g.subjectName} (coef ${g.coefficient})',
-                                        style: const TextStyle(fontSize: 12.5),
-                                      ),
+                  ),
+                  children: item.grades.isEmpty
+                      ? [
+                          const Text(
+                            'Détail des matières disponible après publication Module 4.',
+                            style: TextStyle(
+                                fontSize: 12, color: Color(0xFF94A3B8)),
+                          )
+                        ]
+                      : [
+                          const Divider(),
+                          ...item.grades.map(
+                            (g) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${g.subjectCode} - ${g.subjectName} (coef ${g.coefficient})',
+                                      style: const TextStyle(fontSize: 12.5),
                                     ),
-                                    Text(
-                                      '${g.grade.toStringAsFixed(2)} / 20',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12.5,
-                                        color: g.grade >= 10
-                                            ? AppTheme.statusActive
-                                            : AppTheme.statusError,
-                                      ),
+                                  ),
+                                  Text(
+                                    '${g.grade.toStringAsFixed(2)} / 20',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5,
+                                      color: g.grade >= 10
+                                          ? AppTheme.statusActive
+                                          : AppTheme.statusError,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                  ),
-                );
-              },
+                          ),
+                        ],
+                ),
+              );
+            },
+          );
+
+    return Stack(
+      children: [
+        content,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            heroTag: 'fab_history',
+            backgroundColor: AppTheme.primaryBlue,
+            icon: const Icon(Icons.calculate_outlined, color: Colors.white),
+            label: const Text(
+              'Valider résultat annuel',
+              style: TextStyle(color: Colors.white),
             ),
+            onPressed: () => _showSimulateResultDialog(student),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildDocumentsTab(Student student) {
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppTheme.primaryBlue,
-        icon: const Icon(Icons.upload_file, color: Colors.white),
-        label: const Text('Ajouter un document',
-            style: TextStyle(color: Colors.white)),
-        onPressed: () {
-          _showUploadDocumentDialog(student);
-        },
-      ),
-      body: student.documents.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.folder_open_outlined,
-                      size: 56, color: Colors.grey.shade400),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Aucun document administratif',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Appuyez sur "Ajouter" pour téléverser une pièce (MongoDB GridFS).',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                  ),
-                ],
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-              itemCount: student.documents.length,
-              itemBuilder: (context, index) {
-                final doc = student.documents[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    leading: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.picture_as_pdf,
-                          color: Colors.red, size: 24),
-                    ),
-                    title: Text(
-                      doc.title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 4),
-                        Text(
-                          '${doc.fileName} • ${doc.category}',
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF64748B)),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Déposé le ${doc.uploadDate.day}/${doc.uploadDate.month}/${doc.uploadDate.year}',
-                          style: const TextStyle(
-                              fontSize: 11, color: Color(0xFF94A3B8)),
-                        ),
-                      ],
-                    ),
-                    trailing: doc.isVerified
-                        ? const Tooltip(
-                            message: 'Document vérifié et validé',
-                            child: Icon(Icons.verified,
-                                color: Colors.teal, size: 22),
-                          )
-                        : const Tooltip(
-                            message: 'En cours de validation',
-                            child: Icon(Icons.pending,
-                                color: Colors.amber, size: 22),
-                          ),
-                  ),
-                );
-              },
+    final Widget content = student.documents.isEmpty
+        ? Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.folder_open_outlined,
+                    size: 56, color: Colors.grey.shade400),
+                const SizedBox(height: 12),
+                const Text(
+                  'Aucun document administratif',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Appuyez sur "Ajouter" pour téléverser une pièce (MongoDB GridFS).',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                ),
+              ],
             ),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+            itemCount: student.documents.length,
+            itemBuilder: (context, index) {
+              final doc = student.documents[index];
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  leading: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.picture_as_pdf,
+                        color: Colors.red, size: 24),
+                  ),
+                  title: Text(
+                    doc.title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      Text(
+                        '${doc.fileName} • ${doc.category}',
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF64748B)),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Déposé le ${doc.uploadDate.day}/${doc.uploadDate.month}/${doc.uploadDate.year}',
+                        style: const TextStyle(
+                            fontSize: 11, color: Color(0xFF94A3B8)),
+                      ),
+                    ],
+                  ),
+                  trailing: doc.isVerified
+                      ? const Tooltip(
+                          message: 'Document vérifié et validé',
+                          child:
+                              Icon(Icons.verified, color: Colors.teal, size: 22),
+                        )
+                      : const Tooltip(
+                          message: 'En cours de validation',
+                          child: Icon(Icons.pending,
+                              color: Colors.amber, size: 22),
+                        ),
+                ),
+              );
+            },
+          );
+
+    return Stack(
+      children: [
+        content,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            heroTag: 'fab_docs',
+            backgroundColor: AppTheme.primaryBlue,
+            icon: const Icon(Icons.upload_file, color: Colors.white),
+            label: const Text('Ajouter un document',
+                style: TextStyle(color: Colors.white)),
+            onPressed: () {
+              _showUploadDocumentDialog(student);
+            },
+          ),
+        ),
+      ],
     );
   }
 

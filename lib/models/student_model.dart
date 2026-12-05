@@ -243,7 +243,13 @@ class Student {
     DateTime? dateCreation,
   }) : dateCreation = dateCreation ?? DateTime.now();
 
-  String get nomComplet => '$prenom $nom';
+  String get nomComplet => '$prenom $nom'.trim();
+
+  String get initials {
+    final p = prenom.trim().isNotEmpty ? prenom.trim()[0].toUpperCase() : '?';
+    final n = nom.trim().isNotEmpty ? nom.trim()[0].toUpperCase() : '';
+    return '$p$n';
+  }
 
   AcademicYearRecord? get latestRecord =>
       historique.isEmpty ? null : historique.last;
