@@ -26,7 +26,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
 
   DateTime? _selectedDateNaissance;
   StudentType _selectedType = StudentType.initial;
-  String _selectedFiliere = 'Génie Logiciel';
+  String? _selectedFiliere;
   String _selectedNiveau = 'Licence 3 (L3)';
   String? _selectedClasse;
   StudentStatus _selectedStatus = StudentStatus.en_cours;
@@ -55,9 +55,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _selectedStatus = s.statut;
       _selectedGenre = s.genre;
     } else {
-      _matriculeController = TextEditingController(
-          text: _repo.generateNextMatricule(
-              _selectedType, _selectedFiliere, _selectedGenre));
+      _matriculeController = TextEditingController();
       _nomController = TextEditingController();
       _prenomController = TextEditingController();
       _emailController = TextEditingController();
@@ -65,8 +63,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _adresseController = TextEditingController();
       _suspensionReasonController = TextEditingController();
       _selectedDateNaissance = DateTime(2004, 1, 1);
-      final classes = _repo.getClassesForFiliere(_selectedFiliere);
-      _selectedClasse = classes.isNotEmpty ? classes.first : null;
+      _selectedFiliere = null;
+      _selectedClasse = null;
     }
   }
 
@@ -96,11 +94,24 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     }
   }
 
+  void _refreshMatriculePreview() {
+    if (!isEditing && _selectedFiliere != null) {
+      _matriculeController.text = _repo.generateNextMatricule(
+          _selectedType, _selectedFiliere!, _selectedGenre);
+    }
+  }
+
   Future<void> _saveStudent() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedDateNaissance == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Veuillez sélectionner la date de naissance.')),
+      );
+      return;
+    }
+    if (_selectedFiliere == null || _selectedFiliere!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Veuillez choisir une spécialité / filière.')),
       );
       return;
     }
@@ -125,7 +136,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       dateNaissance: _selectedDateNaissance!,
       email: _emailController.text.trim(),
       telephone: _phoneController.text.trim(),
-      filiere: _selectedFiliere,
+      filiere: _selectedFiliere!,
       niveau: _selectedNiveau,
       classe: _selectedClasse!,
       currentYear: isEditing ? widget.studentToEdit!.currentYear : 1,
@@ -177,9 +188,19 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final availableClasses = _repo.getClassesForFiliere(_selectedFiliere);
-    if (!availableClasses.contains(_selectedClasse)) {
+    final availableClasses = _selectedFiliere != null
+        ? _repo.getClassesForFiliere(_selectedFiliere!)
+        : <String>[];
+    if (_selectedClasse != null && !availableClasses.contains(_selectedClasse)) {
       _selectedClasse = availableClasses.isNotEmpty ? availableClasses.first : null;
+    }
+    final allowedNiveaux = _selectedType == StudentType.alternant
+        ? _repo.availableNiveaux
+            .where((n) => _repo.isAlternanceAllowedForNiveau(n))
+            .toList()
+        : _repo.availableNiveaux;
+    if (!allowedNiveaux.contains(_selectedNiveau)) {
+      _selectedNiveau = allowedNiveaux.first;
     }
     final typeChanged =
         isEditing && _selectedType != widget.studentToEdit!.studentType;
@@ -219,9 +240,9 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
               decoration: InputDecoration(
                 labelText: 'Type d\'étudiant *',
                 prefixIcon: const Icon(Icons.category_outlined),
-                helperText: alternanceAllowed
-                    ? 'Alternance disponible en Mastère et Cycle Ingénieur'
-                    : 'Sélectionner Alternant basculera le niveau en Mastère 1',
+                helperText: _selectedType == StudentType.alternant
+                    ? 'Alternance : Mastère ou Cycle Ingénieur uniquement'
+                    : 'Formation initiale : Licence, Mastère ou Cycle Ingénieur',
               ),
               items: StudentType.values
                   .map((t) => DropdownMenuItem(
@@ -237,10 +258,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                         !_repo.isAlternanceAllowedForNiveau(_selectedNiveau)) {
                       _selectedNiveau = 'Mastère 1 (M1)';
                     }
-                    if (!isEditing) {
-                      _matriculeController.text = _repo.generateNextMatricule(
-                          _selectedType, _selectedFiliere, _selectedGenre);
-                    }
+                    _refreshMatriculePreview();
                   });
                 }
               },
@@ -278,7 +296,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     readOnly: true,
                     decoration: const InputDecoration(
                       labelText: 'Matricule (PARCOURS_SPÉCIALITÉ_GENRE_ID)',
-                      helperText: 'Généré automatiquement selon parcours, spécialité et genre',
+                      hintText: 'Généré après choix de la spécialité',
+                      helperText: 'Généré uniquement après choix de la spécialité',
                     ),
                   ),
                 ),
@@ -295,11 +314,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                       if (val != null) {
                         setState(() {
                           _selectedGenre = val;
-                          if (!isEditing) {
-                            _matriculeController.text =
-                                _repo.generateNextMatricule(_selectedType,
-                                    _selectedFiliere, _selectedGenre);
-                          }
+                          _refreshMatriculePreview();
                         });
                       }
                     },
@@ -357,21 +372,21 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
             DropdownButtonFormField<String>(
               initialValue: _selectedFiliere,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Filière *'),
+              hint: const Text('Choisir une spécialité...'),
+              decoration: const InputDecoration(labelText: 'Spécialité / Filière *'),
               items: _repo.availableFilieres
                   .map((f) => DropdownMenuItem(
                       value: f, child: Text(f, overflow: TextOverflow.ellipsis)))
                   .toList(),
+              validator: (val) =>
+                  val == null || val.isEmpty ? 'Spécialité requise' : null,
               onChanged: (val) {
                 if (val != null) {
                   setState(() {
                     _selectedFiliere = val;
                     final list = _repo.getClassesForFiliere(val);
                     _selectedClasse = list.isNotEmpty ? list.first : null;
-                    if (!isEditing) {
-                      _matriculeController.text = _repo.generateNextMatricule(
-                          _selectedType, _selectedFiliere, _selectedGenre);
-                    }
+                    _refreshMatriculePreview();
                   });
                 }
               },
@@ -381,10 +396,11 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    key: ValueKey('niveau_$_selectedType'),
                     initialValue: _selectedNiveau,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Niveau *'),
-                    items: _repo.availableNiveaux
+                    items: allowedNiveaux
                         .map((n) => DropdownMenuItem(
                             value: n,
                             child: Text(n, overflow: TextOverflow.ellipsis)))
@@ -393,15 +409,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                       if (val != null) {
                         setState(() {
                           _selectedNiveau = val;
-                          if (!_repo.isAlternanceAllowedForNiveau(val) &&
-                              _selectedType == StudentType.alternant) {
-                            _selectedType = StudentType.initial;
-                            if (!isEditing) {
-                              _matriculeController.text =
-                                  _repo.generateNextMatricule(_selectedType,
-                                      _selectedFiliere, _selectedGenre);
-                            }
-                          }
+                          _refreshMatriculePreview();
                         });
                       }
                     },
