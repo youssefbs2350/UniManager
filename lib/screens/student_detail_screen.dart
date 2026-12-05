@@ -187,25 +187,40 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
               onPressed: () async {
                 final avg = double.tryParse(avgController.text) ?? 12.0;
                 final rank = int.tryParse(rankController.text) ?? 10;
+                final clampedAvg = avg.clamp(0.0, 20.0);
                 final record = AcademicYearRecord(
                   academicYear: '2025-2026',
                   yearNumber: student.currentYear,
                   level: student.niveau,
                   className: student.classe,
-                  average: avg.clamp(0.0, 20.0),
+                  average: clampedAvg,
                   rank: rank,
                   totalStudents: 35,
                   annualResult: result,
-                  mention: avg >= 16
+                  mention: clampedAvg >= 16
                       ? 'Très Bien'
-                      : (avg >= 14
+                      : (clampedAvg >= 14
                           ? 'Bien'
-                          : (avg >= 12 ? 'Assez Bien' : 'Insuffisant')),
+                          : (clampedAvg >= 12 ? 'Assez Bien' : 'Insuffisant')),
                   decision: result == AnnualResult.admis
                       ? (student.currentYear >= student.programDurationYears
                           ? 'Diplômé'
                           : 'Admis année suivante')
                       : 'Redoublant',
+                  grades: [
+                    SubjectGrade(
+                      subjectCode: 'UE-${student.currentYear}01',
+                      subjectName: 'Unité Fondamentale',
+                      coefficient: 3,
+                      grade: clampedAvg,
+                    ),
+                    SubjectGrade(
+                      subjectCode: 'UE-${student.currentYear}02',
+                      subjectName: 'Projet & Pratique',
+                      coefficient: 2,
+                      grade: clampedAvg,
+                    ),
+                  ],
                 );
 
                 final nav = Navigator.of(ctx);
@@ -617,6 +632,37 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _metricTile(
+                        'Moyenne globale parcours',
+                        student.cumulativeAverage != null
+                            ? '${student.cumulativeAverage!.toStringAsFixed(2)}/20'
+                            : '--',
+                        AppTheme.primaryBlue,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _metricTile(
+                        'Relevés validés',
+                        '${student.completedYearsCount} / ${student.programDurationYears} ans',
+                        student.hasCompleteTranscriptsForGraduation
+                            ? AppTheme.statusGraduated
+                            : AppTheme.secondaryCyan,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  student.hasCompleteTranscriptsForGraduation
+                      ? 'Tous les relevés, moyennes et statistiques du parcours sont validés (Diplômé).'
+                      : 'Condition Diplômé : tous les relevés (notes + moyenne + classement) des ${student.programDurationYears} années doivent être validés.',
+                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                ),
               ],
             ),
           ),
@@ -657,6 +703,37 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _metricTile(
+                        'Moyenne globale parcours',
+                        student.cumulativeAverage != null
+                            ? '${student.cumulativeAverage!.toStringAsFixed(2)}/20'
+                            : '--',
+                        AppTheme.primaryBlue,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _metricTile(
+                        'Relevés validés',
+                        '${student.completedYearsCount} / ${student.programDurationYears} ans',
+                        student.hasCompleteTranscriptsForGraduation
+                            ? AppTheme.statusGraduated
+                            : AppTheme.secondaryCyan,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  student.hasCompleteTranscriptsForGraduation
+                      ? 'Tous les relevés, moyennes et statistiques du parcours sont validés (Diplômé).'
+                      : 'Condition Diplômé : tous les relevés (notes + moyenne + classement) des ${student.programDurationYears} années doivent être validés.',
+                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                 ),
               ],
             ),

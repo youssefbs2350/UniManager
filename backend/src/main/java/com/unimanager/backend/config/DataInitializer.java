@@ -128,7 +128,11 @@ public class DataInitializer {
             s4.setGenre("M");
             s4.setAdresse("88 Boulevard Hassan II");
             s4.setHistorique(List.of(
-                    new AcademicRecord("2023-2024", 1, "Mastère 1", "M1-CYBER", 16.40, 2, 28, AnnualResult.admis, "Très Bien", "Admis en M2", List.of()),
+                    new AcademicRecord("2023-2024", 1, "Mastère 1", "M1-CYBER", 16.40, 2, 28, AnnualResult.admis, "Très Bien", "Admis en M2",
+                            List.of(
+                                    new SubjectGrade("NET401", "Sécurité Réseaux", 3.0, 16.8),
+                                    new SubjectGrade("SYS402", "Systèmes & Kernel", 3.0, 16.0)
+                            )),
                     new AcademicRecord("2024-2025", 2, "Mastère 2", "M2-CYBER", 17.10, 1, 26, AnnualResult.admis, "Très Bien", "Diplômé - Major de promotion",
                             List.of(
                                     new SubjectGrade("SEC501", "Pentesting & Audit", 4.0, 17.5),
@@ -154,7 +158,11 @@ public class DataInitializer {
             s5.setGenre("M");
             s5.setAdresse("Résidence Universitaire Al-Amal, Bâtiment B");
             s5.setHistorique(List.of(
-                    new AcademicRecord("2023-2024", 1, "Licence 1", "L1-INFO-B", 11.20, 24, 40, AnnualResult.admis, "Passable", "Admis en L2", List.of()),
+                    new AcademicRecord("2023-2024", 1, "Licence 1", "L1-INFO-B", 11.20, 24, 40, AnnualResult.admis, "Passable", "Admis en L2",
+                            List.of(
+                                    new SubjectGrade("ALG101", "Algorithmique", 3.0, 11.5),
+                                    new SubjectGrade("MAT102", "Mathématiques", 2.0, 10.8)
+                            )),
                     new AcademicRecord("2024-2025", 2, "Licence 2", "L2-GL-B", 8.95, 36, 38, AnnualResult.redoublant, "Insuffisant", "Redoublant",
                             List.of(
                                     new SubjectGrade("POO201", "Java Orienté Objet", 3.0, 8.5),

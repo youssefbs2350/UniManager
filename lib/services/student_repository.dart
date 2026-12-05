@@ -276,24 +276,33 @@ class StudentRepository extends ChangeNotifier {
 
   Student _recalculateAcademicProgression(Student student) {
     final bool isSuspended = student.statut == StudentStatus.suspendu;
-    int year = 1;
-    StudentStatus computedStatus = StudentStatus.en_cours;
+    final int duration =
+        student.programDurationYears > 0 ? student.programDurationYears : 1;
 
-    for (final rec in student.historique) {
-      if (rec.annualResult == AnnualResult.admis) {
-        if (year >= student.programDurationYears) {
-          computedStatus = StudentStatus.diplome;
-        } else {
-          year++;
-          computedStatus = StudentStatus.en_cours;
-        }
-      } else if (rec.annualResult == AnnualResult.redoublant) {
-        computedStatus = StudentStatus.en_cours;
+    int year = 1;
+    bool allYearsCompleteAndPassed = true;
+
+    for (int y = 1; y <= duration; y++) {
+      final rec = student.historique.where((r) => r.yearNumber == y).firstOrNull;
+      if (rec == null ||
+          rec.annualResult != AnnualResult.admis ||
+          rec.average < 10.0 ||
+          rec.rank == null ||
+          rec.totalStudents == null ||
+          rec.grades.isEmpty) {
+        allYearsCompleteAndPassed = false;
+        year = y;
+        break;
       }
+      year = (y + 1) <= duration ? (y + 1) : duration;
     }
 
+    final StudentStatus computedStatus = allYearsCompleteAndPassed
+        ? StudentStatus.diplome
+        : StudentStatus.en_cours;
+
     return student.copyWith(
-      currentYear: year,
+      currentYear: allYearsCompleteAndPassed ? duration : year,
       statut: isSuspended ? StudentStatus.suspendu : computedStatus,
     );
   }
@@ -600,6 +609,10 @@ class StudentRepository extends ChangeNotifier {
             annualResult: AnnualResult.admis,
             mention: 'Très Bien',
             decision: 'Admis en M2',
+            grades: [
+              SubjectGrade(subjectCode: 'NET401', subjectName: 'Sécurité Réseaux', coefficient: 3, grade: 16.8),
+              SubjectGrade(subjectCode: 'SYS402', subjectName: 'Systèmes & Kernel', coefficient: 3, grade: 16.0),
+            ],
           ),
           AcademicYearRecord(
             academicYear: '2024-2025',
@@ -658,6 +671,10 @@ class StudentRepository extends ChangeNotifier {
             annualResult: AnnualResult.admis,
             mention: 'Passable',
             decision: 'Admis en L2',
+            grades: [
+              SubjectGrade(subjectCode: 'ALG101', subjectName: 'Algorithmique', coefficient: 3, grade: 11.5),
+              SubjectGrade(subjectCode: 'MAT102', subjectName: 'Mathématiques', coefficient: 2, grade: 10.8),
+            ],
           ),
           AcademicYearRecord(
             academicYear: '2024-2025',

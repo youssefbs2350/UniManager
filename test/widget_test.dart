@@ -82,7 +82,7 @@ void main() {
     final added = repo.getById('std_test_master')!;
     expect(added.matricule.startsWith('ALTERNANT-'), isTrue);
 
-    // Année 1 Admis -> Année 2 En cours
+    // Année 1 Admis avec relevé complet -> Année 2 En cours
     await repo.applyAnnualResult(
       added.id,
       AcademicYearRecord(
@@ -96,12 +96,34 @@ void main() {
         annualResult: AnnualResult.admis,
         mention: 'Bien',
         decision: 'Admis',
+        grades: [
+          SubjectGrade(subjectCode: 'M101', subjectName: 'Sécurité', coefficient: 3, grade: 14.0),
+        ],
       ),
     );
     expect(repo.getById(added.id)!.currentYear, equals(2));
     expect(repo.getById(added.id)!.statut, equals(StudentStatus.en_cours));
 
-    // Année 2 Admis -> Diplômé automatiquement
+    // Année 2 Admis SANS notes détaillées -> reste En cours (pas Diplômé)
+    await repo.applyAnnualResult(
+      added.id,
+      AcademicYearRecord(
+        academicYear: '2025-2026',
+        yearNumber: 2,
+        level: 'Mastère 2',
+        className: 'M2-CYBER',
+        average: 15.5,
+        rank: 2,
+        totalStudents: 30,
+        annualResult: AnnualResult.admis,
+        mention: 'Bien',
+        decision: 'En attente relevé complet',
+        grades: const [],
+      ),
+    );
+    expect(repo.getById(added.id)!.statut, equals(StudentStatus.en_cours));
+
+    // Année 2 Admis AVEC relevé complet -> Diplômé automatiquement
     await repo.applyAnnualResult(
       added.id,
       AcademicYearRecord(
@@ -115,9 +137,13 @@ void main() {
         annualResult: AnnualResult.admis,
         mention: 'Bien',
         decision: 'Diplômé',
+        grades: [
+          SubjectGrade(subjectCode: 'M201', subjectName: 'Audit', coefficient: 4, grade: 15.5),
+        ],
       ),
     );
     expect(repo.getById(added.id)!.statut, equals(StudentStatus.diplome));
+    expect(repo.getById(added.id)!.cumulativeAverage, closeTo(14.75, 0.01));
 
     // Nettoyage
     await repo.deleteStudent(added.id);

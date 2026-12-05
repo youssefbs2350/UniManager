@@ -212,24 +212,37 @@ public class StudentService {
     private void recalculateAcademicProgression(Student student) {
         // Règle CDC : Le statut "Suspendu" reste prioritaire
         boolean isSuspended = student.getStatut() == StudentStatus.suspendu;
+        int duration = Math.max(1, student.getProgramDurationYears());
 
         int year = 1;
-        StudentStatus computedStatus = StudentStatus.en_cours;
+        boolean allYearsCompleteAndPassed = true;
 
-        for (AcademicRecord rec : student.getHistorique()) {
-            if (rec.getAnnualResult() == AnnualResult.admis) {
-                if (year >= student.getProgramDurationYears()) {
-                    computedStatus = StudentStatus.diplome;
-                } else {
-                    year++;
-                    computedStatus = StudentStatus.en_cours;
-                }
-            } else if (rec.getAnnualResult() == AnnualResult.redoublant) {
-                computedStatus = StudentStatus.en_cours;
+        for (int y = 1; y <= duration; y++) {
+            final int targetYear = y;
+            AcademicRecord rec = student.getHistorique().stream()
+                    .filter(r -> r.getYearNumber() == targetYear)
+                    .findFirst()
+                    .orElse(null);
+
+            if (rec == null
+                    || rec.getAnnualResult() != AnnualResult.admis
+                    || rec.getAverage() < 10.0
+                    || rec.getRank() == null
+                    || rec.getTotalStudents() == null
+                    || rec.getGrades() == null
+                    || rec.getGrades().isEmpty()) {
+                allYearsCompleteAndPassed = false;
+                year = y;
+                break;
             }
+            year = Math.min(duration, y + 1);
         }
 
-        student.setCurrentYear(year);
+        StudentStatus computedStatus = allYearsCompleteAndPassed
+                ? StudentStatus.diplome
+                : StudentStatus.en_cours;
+
+        student.setCurrentYear(allYearsCompleteAndPassed ? duration : year);
         if (!isSuspended) {
             student.setStatut(computedStatus);
         }

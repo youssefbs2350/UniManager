@@ -252,6 +252,40 @@ class Student {
   AnnualResult get latestAnnualResult =>
       latestRecord?.annualResult ?? AnnualResult.en_attente;
 
+  /// Moyenne générale sur l'ensemble du parcours (toutes les années)
+  double? get cumulativeAverage {
+    if (historique.isEmpty) return null;
+    final sum = historique.fold<double>(0.0, (acc, r) => acc + r.average);
+    return sum / historique.length;
+  }
+
+  /// Meilleur classement obtenu durant le parcours
+  int? get bestRank {
+    final ranks = historique.where((r) => r.rank != null).map((r) => r.rank!);
+    if (ranks.isEmpty) return null;
+    return ranks.reduce((a, b) => a < b ? a : b);
+  }
+
+  /// Nombre d'années validées avec relevé complet (notes + moyenne >= 10 + classement)
+  int get completedYearsCount {
+    int count = 0;
+    for (int y = 1; y <= programDurationYears; y++) {
+      final rec = historique.where((r) => r.yearNumber == y).firstOrNull;
+      if (rec != null &&
+          rec.annualResult == AnnualResult.admis &&
+          rec.average >= 10.0 &&
+          rec.rank != null &&
+          rec.totalStudents != null &&
+          rec.grades.isNotEmpty) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  bool get hasCompleteTranscriptsForGraduation =>
+      completedYearsCount >= programDurationYears && programDurationYears > 0;
+
   String get latestClassification {
     if (latestRecord != null && latestRecord!.mention.isNotEmpty) {
       return latestRecord!.mention;
