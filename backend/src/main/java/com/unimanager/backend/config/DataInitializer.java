@@ -16,9 +16,10 @@ public class DataInitializer {
     @Bean
     CommandLineRunner initDatabase(StudentMongoRepository repository) {
         return args -> {
-            if (repository.count() > 0) {
-                return;
+            if (repository.findByMatriculeIgnoreCase("INITIAL-2026-0001").isPresent()) {
+                return; // Déjà migré vers le schéma CDC v1.3
             }
+            repository.deleteAll(); // Nettoie les anciens documents v1.0 incompatibles
 
             Student s1 = new Student();
             s1.setId("std_01");
