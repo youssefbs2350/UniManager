@@ -148,6 +148,18 @@ class StudentRepository extends ChangeNotifier {
       throw Exception(
           'L\'alternance n\'est pas disponible en Licence (uniquement en Mastère ou Cycle Ingénieur).');
     }
+    if (student.statut == StudentStatus.suspendu &&
+        (student.suspensionReason == null ||
+            student.suspensionReason!.trim().isEmpty)) {
+      throw Exception(
+          'La cause de suspension est obligatoire pour un étudiant suspendu.');
+    }
+    if (student.statut == StudentStatus.suspendu &&
+        (student.suspensionReason == null ||
+            student.suspensionReason!.trim().isEmpty)) {
+      throw Exception(
+          'La cause de suspension est obligatoire pour un étudiant suspendu.');
+    }
 
     var created = student.copyWith(matricule: generatedMatricule);
     if (ApiConfig.isOnline) {
@@ -183,6 +195,18 @@ class StudentRepository extends ChangeNotifier {
       throw Exception(
           'L\'alternance n\'est pas disponible en Licence (uniquement en Mastère ou Cycle Ingénieur).');
     }
+    if (student.statut == StudentStatus.suspendu &&
+        (student.suspensionReason == null ||
+            student.suspensionReason!.trim().isEmpty)) {
+      throw Exception(
+          'La cause de suspension est obligatoire pour un étudiant suspendu.');
+    }
+    if (student.statut == StudentStatus.suspendu &&
+        (student.suspensionReason == null ||
+            student.suspensionReason!.trim().isEmpty)) {
+      throw Exception(
+          'La cause de suspension est obligatoire pour un étudiant suspendu.');
+    }
 
     // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien conservé dans l'historique
     var toSave = student;
@@ -210,9 +234,15 @@ class StudentRepository extends ChangeNotifier {
   }
 
   /// Seul "En cours" ou "Suspendu" peut être saisi manuellement.
-  Future<void> updateStatus(String id, StudentStatus newStatus) async {
+  Future<void> updateStatus(String id, StudentStatus newStatus,
+      {String? suspensionReason}) async {
     if (newStatus == StudentStatus.diplome) {
       throw Exception('Le statut "Diplômé" ne peut pas être saisi manuellement.');
+    }
+    if (newStatus == StudentStatus.suspendu &&
+        (suspensionReason == null || suspensionReason.trim().isEmpty)) {
+      throw Exception(
+          'La cause de suspension est obligatoire pour suspendre un étudiant.');
     }
 
     final index = _students.indexWhere((s) => s.id == id);
@@ -227,14 +257,19 @@ class StudentRepository extends ChangeNotifier {
       }
     }
 
-    Student updated = current.copyWith(statut: newStatus);
+    Student updated = current.copyWith(
+      statut: newStatus,
+      suspensionReason:
+          newStatus == StudentStatus.suspendu ? suspensionReason!.trim() : null,
+    );
     if (newStatus == StudentStatus.en_cours) {
       updated = _recalculateAcademicProgression(updated);
     }
 
     if (ApiConfig.isOnline) {
       try {
-        updated = await _api.updateStatus(id, newStatus);
+        updated = await _api.updateStatus(id, newStatus,
+            suspensionReason: suspensionReason);
       } on ApiBusinessException {
         rethrow;
       } catch (e) {
@@ -647,6 +682,7 @@ class StudentRepository extends ChangeNotifier {
         currentYear: 2,
         programDurationYears: 3,
         statut: StudentStatus.suspendu,
+        suspensionReason: 'Congé médical temporaire et redoublement L2',
         genre: 'M',
         adresse: 'Résidence Universitaire Al-Amal, Bâtiment B',
         documents: [

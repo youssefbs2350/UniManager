@@ -98,6 +98,10 @@ public class StudentService {
         }
 
         validateAlternanceEligibility(student.getStudentType(), student.getNiveau());
+        validateSuspensionReason(student.getStatut(), student.getSuspensionReason());
+        if (student.getStatut() != StudentStatus.suspendu) {
+            student.setSuspensionReason(null);
+        }
 
         if (student.getDateCreation() == null) {
             student.setDateCreation(Instant.now());
@@ -121,6 +125,7 @@ public class StudentService {
         }
 
         validateAlternanceEligibility(updated.getStudentType(), updated.getNiveau());
+        validateSuspensionReason(updated.getStatut(), updated.getSuspensionReason());
 
         // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien est conservé dans l'historique
         if (updated.getStudentType() != null && updated.getStudentType() != existing.getStudentType()) {
@@ -148,6 +153,9 @@ public class StudentService {
         existing.setProgramDurationYears(updated.getProgramDurationYears() > 0 ? updated.getProgramDurationYears() : existing.getProgramDurationYears());
         existing.setCurrentYear(updated.getCurrentYear() > 0 ? updated.getCurrentYear() : existing.getCurrentYear());
         existing.setStatut(updated.getStatut());
+        existing.setSuspensionReason(updated.getStatut() == StudentStatus.suspendu
+                ? updated.getSuspensionReason().trim()
+                : null);
         existing.setGenre(updated.getGenre());
         existing.setAdresse(updated.getAdresse());
         existing.setArchived(updated.isArchived());
@@ -168,10 +176,11 @@ public class StudentService {
      * Saisie manuelle du statut par l'administrateur : uniquement En cours ou Suspendu.
      * Le statut Diplômé est interdit en saisie manuelle.
      */
-    public Student updateStatus(String id, StudentStatus newStatus) {
+    public Student updateStatus(String id, StudentStatus newStatus, String suspensionReason) {
         if (newStatus == StudentStatus.diplome) {
             throw new IllegalArgumentException("Le statut 'Diplômé' ne peut pas être saisi manuellement.");
         }
+        validateSuspensionReason(newStatus, suspensionReason);
 
         Student existing = getStudentById(id);
         if (newStatus == StudentStatus.en_cours &&
@@ -180,10 +189,19 @@ public class StudentService {
         }
 
         existing.setStatut(newStatus);
-        if (newStatus == StudentStatus.en_cours) {
+        if (newStatus == StudentStatus.suspendu) {
+            existing.setSuspensionReason(suspensionReason.trim());
+        } else {
+            existing.setSuspensionReason(null);
             recalculateAcademicProgression(existing);
         }
         return repository.save(existing);
+    }
+
+    private void validateSuspensionReason(StudentStatus status, String reason) {
+        if (status == StudentStatus.suspendu && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException("La cause de suspension est obligatoire pour un étudiant suspendu.");
+        }
     }
 
     /**

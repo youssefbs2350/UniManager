@@ -22,6 +22,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   late TextEditingController _emailController;
   late TextEditingController _phoneController;
   late TextEditingController _adresseController;
+  late TextEditingController _suspensionReasonController;
 
   DateTime? _selectedDateNaissance;
   StudentType _selectedType = StudentType.initial;
@@ -45,6 +46,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _emailController = TextEditingController(text: s.email);
       _phoneController = TextEditingController(text: s.telephone);
       _adresseController = TextEditingController(text: s.adresse);
+      _suspensionReasonController =
+          TextEditingController(text: s.suspensionReason ?? '');
       _selectedDateNaissance = s.dateNaissance;
       _selectedFiliere = s.filiere;
       _selectedNiveau = s.niveau;
@@ -59,6 +62,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _emailController = TextEditingController();
       _phoneController = TextEditingController();
       _adresseController = TextEditingController();
+      _suspensionReasonController = TextEditingController();
       _selectedDateNaissance = DateTime(2004, 1, 1);
       final classes = _repo.getClassesForFiliere(_selectedFiliere);
       _selectedClasse = classes.isNotEmpty ? classes.first : null;
@@ -73,6 +77,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _adresseController.dispose();
+    _suspensionReasonController.dispose();
     super.dispose();
   }
 
@@ -125,6 +130,9 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       currentYear: isEditing ? widget.studentToEdit!.currentYear : 1,
       programDurationYears: duration,
       statut: _selectedStatus,
+      suspensionReason: _selectedStatus == StudentStatus.suspendu
+          ? _suspensionReasonController.text.trim()
+          : null,
       isArchived: isEditing ? widget.studentToEdit!.isArchived : false,
       genre: _selectedGenre,
       adresse: _adresseController.text.trim().isEmpty
@@ -423,6 +431,25 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                   if (val != null) setState(() => _selectedStatus = val);
                 },
               ),
+            if (_selectedStatus == StudentStatus.suspendu) ...[
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _suspensionReasonController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Cause de suspension *',
+                  hintText: 'Ex: Congé médical, défaut de paiement, décision disciplinaire...',
+                  prefixIcon: Icon(Icons.warning_amber_rounded),
+                ),
+                validator: (val) {
+                  if (_selectedStatus == StudentStatus.suspendu &&
+                      (val == null || val.trim().isEmpty)) {
+                    return 'La cause de suspension est obligatoire';
+                  }
+                  return null;
+                },
+              ),
+            ],
             const SizedBox(height: 24),
 
             _buildSectionHeader('Coordonnées & Contact', Icons.email_outlined),

@@ -96,9 +96,18 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                       onTap: () async {
                         final nav = Navigator.of(ctx);
                         final messenger = ScaffoldMessenger.of(context);
-                        try {
-                          await _repo.updateStatus(student.id, status);
+                        String? reason;
+                        if (status == StudentStatus.suspendu) {
                           nav.pop();
+                          reason = await _askSuspensionReasonDialog(
+                              student.suspensionReason);
+                          if (reason == null || reason.trim().isEmpty) return;
+                        } else {
+                          nav.pop();
+                        }
+                        try {
+                          await _repo.updateStatus(student.id, status,
+                              suspensionReason: reason);
                           if (mounted) setState(() {});
                           messenger.showSnackBar(
                             SnackBar(
@@ -107,7 +116,6 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                             ),
                           );
                         } catch (e) {
-                          nav.pop();
                           messenger.showSnackBar(
                             SnackBar(
                               content:
@@ -125,6 +133,40 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
           ),
         );
       },
+    );
+  }
+
+  Future<String?> _askSuspensionReasonDialog(String? currentReason) {
+    final controller = TextEditingController(text: currentReason ?? '');
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cause de suspension'),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Motif obligatoire *',
+            hintText: 'Ex: Congé médical, dossier incomplet, décision conseil...',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.statusSuspended),
+            onPressed: () {
+              if (controller.text.trim().isEmpty) return;
+              Navigator.pop(ctx, controller.text.trim());
+            },
+            child: const Text('Confirmer la suspension'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -753,6 +795,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                 'Année ${student.currentYear} / ${student.programDurationYears}'),
             _buildDetailRow('Classe / Groupe', student.classe, highlight: true),
             _buildDetailRow('Statut', student.statut.label),
+            if (student.statut == StudentStatus.suspendu &&
+                student.suspensionReason != null &&
+                student.suspensionReason!.isNotEmpty)
+              _buildDetailRow(
+                  'Cause de suspension', student.suspensionReason!,
+                  isBold: true),
             if (student.matriculeHistory.isNotEmpty)
               _buildDetailRow('Ancien(s) matricule(s)',
                   student.matriculeHistory.join(', ')),

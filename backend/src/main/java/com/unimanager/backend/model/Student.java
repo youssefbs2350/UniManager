@@ -57,6 +57,7 @@ public class Student {
     @NotNull(message = "Le statut est obligatoire")
     private StudentStatus statut = StudentStatus.en_cours;
 
+    private String suspensionReason;
     private boolean archived = false;
     private String avatarFileId; // ID GridFS MongoDB
     private String avatarUrl;
@@ -115,6 +116,9 @@ public class Student {
 
     public StudentStatus getStatut() { return statut; }
     public void setStatut(StudentStatus statut) { this.statut = statut; }
+
+    public String getSuspensionReason() { return suspensionReason; }
+    public void setSuspensionReason(String suspensionReason) { this.suspensionReason = suspensionReason; }
 
     public boolean isArchived() { return archived; }
     public void setArchived(boolean archived) { this.archived = archived; }

@@ -64,7 +64,8 @@ public class StudentController {
             throw new IllegalArgumentException("Le champ 'statut' est requis.");
         }
         StudentStatus newStatus = StudentStatus.valueOf(statusValue);
-        return ResponseEntity.ok(studentService.updateStatus(id, newStatus));
+        String suspensionReason = payload.get("suspensionReason");
+        return ResponseEntity.ok(studentService.updateStatus(id, newStatus, suspensionReason));
     }
 
     @PatchMapping("/{id}/archive")

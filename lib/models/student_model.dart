@@ -206,6 +206,7 @@ class Student {
   final int currentYear;
   final int programDurationYears; // Licence: 3, Mastère: 2
   final StudentStatus statut;
+  final String? suspensionReason;
   final bool isArchived;
   final String? avatarFileId;
   final String? avatarUrl;
@@ -231,6 +232,7 @@ class Student {
     this.currentYear = 1,
     this.programDurationYears = 3,
     required this.statut,
+    this.suspensionReason,
     this.isArchived = false,
     this.avatarFileId,
     this.avatarUrl,
@@ -337,6 +339,7 @@ class Student {
     int? currentYear,
     int? programDurationYears,
     StudentStatus? statut,
+    String? suspensionReason,
     bool? isArchived,
     String? avatarFileId,
     String? avatarUrl,
@@ -361,6 +364,7 @@ class Student {
       currentYear: currentYear ?? this.currentYear,
       programDurationYears: programDurationYears ?? this.programDurationYears,
       statut: statut ?? this.statut,
+      suspensionReason: suspensionReason ?? this.suspensionReason,
       isArchived: isArchived ?? this.isArchived,
       avatarFileId: avatarFileId ?? this.avatarFileId,
       avatarUrl: avatarUrl ?? this.avatarUrl,

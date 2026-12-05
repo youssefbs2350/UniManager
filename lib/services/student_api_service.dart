@@ -66,13 +66,16 @@ class StudentApiService {
     }
   }
 
-  Future<Student> updateStatus(String id, StudentStatus newStatus) async {
+  Future<Student> updateStatus(String id, StudentStatus newStatus, {String? suspensionReason}) async {
     final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$id/status');
     final response = await http
         .patch(
           uri,
           headers: ApiConfig.headers,
-          body: jsonEncode({'statut': newStatus.name}),
+          body: jsonEncode({
+            'statut': newStatus.name,
+            if (suspensionReason != null) 'suspensionReason': suspensionReason,
+          }),
         )
         .timeout(const Duration(seconds: 5));
 
@@ -184,6 +187,7 @@ class StudentApiService {
         (s) => s.name == item['statut'],
         orElse: () => StudentStatus.en_cours,
       ),
+      suspensionReason: item['suspensionReason'],
       isArchived: item['archived'] ?? false,
       avatarFileId: item['avatarFileId'],
       avatarUrl: item['avatarUrl'],
@@ -220,6 +224,7 @@ class StudentApiService {
       'currentYear': s.currentYear,
       'programDurationYears': s.programDurationYears,
       'statut': s.statut.name,
+      'suspensionReason': s.suspensionReason,
       'archived': s.isArchived,
       'avatarFileId': s.avatarFileId,
       'avatarUrl': s.avatarUrl,

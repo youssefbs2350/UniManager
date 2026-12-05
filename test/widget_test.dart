@@ -167,5 +167,26 @@ void main() {
       () => repo.addStudent(invalidAltLicence),
       throwsA(isA<Exception>()),
     );
+
+    // 5. Règle : Cause de suspension obligatoire pour un étudiant suspendu
+    final invalidSuspended = Student(
+      id: 'std_test_susp',
+      matricule: '',
+      studentType: StudentType.initial,
+      nom: 'Test',
+      prenom: 'Suspendu',
+      dateNaissance: DateTime(2004, 1, 1),
+      email: 'susp.sans.cause@unimanager.edu',
+      telephone: '0633333333',
+      filiere: 'Génie Logiciel',
+      niveau: 'Licence 2 (L2)',
+      classe: 'L2-GL-B',
+      statut: StudentStatus.suspendu,
+      suspensionReason: '',
+    );
+    expect(
+      () => repo.addStudent(invalidSuspended),
+      throwsA(isA<Exception>()),
+    );
   });
 }

@@ -155,6 +155,7 @@ public class DataInitializer {
             s5.setCurrentYear(2);
             s5.setProgramDurationYears(3);
             s5.setStatut(StudentStatus.suspendu);
+            s5.setSuspensionReason("Congé médical temporaire et redoublement L2");
             s5.setGenre("M");
             s5.setAdresse("Résidence Universitaire Al-Amal, Bâtiment B");
             s5.setHistorique(List.of(

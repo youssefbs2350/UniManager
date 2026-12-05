@@ -554,6 +554,30 @@ class _StudentListScreenState extends State<StudentListScreen> {
                   backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
                 ),
               ),
+              if (student.statut == StudentStatus.suspendu &&
+                  student.suspensionReason != null &&
+                  student.suspensionReason!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppTheme.statusSuspended.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Cause suspension : ${student.suspensionReason}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFB45309),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
               if (student.latestRecord != null) ...[
                 const SizedBox(height: 8),
                 Wrap(
