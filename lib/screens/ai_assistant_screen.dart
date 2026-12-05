@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import '../models/student_model.dart';
 import '../services/api_config.dart';
 import '../services/student_api_service.dart';
@@ -24,10 +26,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     {
       'sender': 'ai',
       'text':
-          'Bonjour ! Je suis l\'assistant IA d\'UniManager. Posez-moi une question sur les étudiants, les classements, les risques de décrochage ou l\'alternance.'
+          'Bonjour ! Je suis l\'assistant IA propulsé par Google Gemini. Posez-moi n\'importe quelle question sur vos étudiants, classements, risques de décrochage, ou demandez-moi de rédiger un bilan pédagogique.'
     }
   ];
   bool _isLoadingChat = false;
+  String _providerLabel = 'Google Gemini LLM';
 
   @override
   void initState() {
@@ -42,6 +45,58 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     super.dispose();
   }
 
+  void _showApiKeyDialog() {
+    final keyController = TextEditingController(text: ApiConfig.geminiApiKey);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Configurer Google Gemini AI'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Collez votre clé API Google Gemini (gratuite sur aistudio.google.com/apikey). Elle est envoyée au backend Spring Boot (ou utilisée directement).',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: keyController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Clé API Gemini',
+                hintText: 'AIzaSy...',
+                prefixIcon: Icon(Icons.key),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              setState(() {
+                ApiConfig.geminiApiKey = keyController.text.trim();
+              });
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(ApiConfig.geminiApiKey.isNotEmpty
+                      ? 'Clé Gemini enregistrée pour cette session'
+                      : 'Clé Gemini effacée (utilisation de la clé serveur)'),
+                ),
+              );
+            },
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _sendMessage(String text) async {
     final question = text.trim();
     if (question.isEmpty) return;
@@ -53,63 +108,68 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     _chatController.clear();
 
     String reply;
-    if (ApiConfig.useOnlineBackend) {
-      try {
-        reply = await _api.askAiChat(question);
-      } catch (_) {
-        reply = _localAiAnswer(question);
+    String provider = 'Google Gemini';
+    try {
+      // 1. Appel via le backend Spring Boot (/api/ai/chat)
+      final res = await _api.askAiChat(question);
+      reply = (res['answer'] ?? '').toString();
+      provider = (res['provider'] ?? 'Gemini').toString();
+    } catch (_) {
+      // 2. Si le backend Spring Boot est hors-ligne mais la clé Gemini est renseignée dans l'app
+      if (ApiConfig.geminiApiKey.isNotEmpty) {
+        reply = await _callGeminiDirect(question);
+        provider = 'gemini-2.5-flash (direct)';
+      } else {
+        reply =
+            'Backend Spring Boot hors-ligne et aucune clé Gemini saisie dans l\'application. Cliquez sur l\'icône clé en haut à droite pour saisir votre clé Gemini, ou démarrez le backend Spring Boot.';
+        provider = 'hors-ligne';
       }
-    } else {
-      reply = _localAiAnswer(question);
     }
 
     if (mounted) {
       setState(() {
+        _providerLabel = provider;
         _messages.add({'sender': 'ai', 'text': reply});
         _isLoadingChat = false;
       });
     }
   }
 
-  String _localAiAnswer(String question) {
-    final q = question.toLowerCase();
-    final students = _repo.activeDirectoryStudents;
+  Future<String> _callGeminiDirect(String question) async {
+    final studentsContext = _repo.activeDirectoryStudents.map((s) {
+      final rec = s.latestRecord;
+      return '- ${s.nomComplet} | ${s.matricule} | ${s.studentType.label} | ${s.filiere} | ${s.niveau} | Année ${s.currentYear}/${s.programDurationYears} | Statut: ${s.statut.label}'
+          '${rec != null ? " | Moyenne: ${rec.average}/20 | Rang: ${rec.rank}/${rec.totalStudents} | Mention: ${rec.mention} | Résultat: ${rec.annualResult.label}" : ""}';
+    }).join('\n');
 
-    if (q.contains('alternant')) {
-      return 'Il y a actuellement ${_repo.alternantCount} étudiant(s) en alternance (préfixe ALTERNANT) sur ${students.length} dossiers actifs.';
-    } else if (q.contains('major') ||
-        q.contains('meilleur') ||
-        q.contains('classement')) {
-      Student? top;
-      double bestAvg = -1;
-      for (final s in students) {
-        final avg = s.latestAverage ?? -1;
-        if (avg > bestAvg) {
-          bestAvg = avg;
-          top = s;
-        }
-      }
-      if (top != null && top.historique.isNotEmpty) {
-        final rec = top.historique.last;
-        return 'Le meilleur profil actuel est ${top.nomComplet} (${top.matricule}) avec ${rec.average.toStringAsFixed(2)}/20'
-            '${rec.rank != null ? " (Rang ${rec.rank}/${rec.totalStudents})" : ""}.';
-      }
-      return 'Aucun relevé de notes publié pour calculer le classement.';
-    } else if (q.contains('risque') ||
-        q.contains('difficulté') ||
-        q.contains('suspendu')) {
-      final risky = students.where((s) {
-        final avg = s.latestAverage;
-        return s.statut == StudentStatus.suspendu ||
-            (avg != null && avg < 11.0);
-      }).toList();
-      if (risky.isEmpty) {
-        return 'Aucun étudiant n\'est détecté en risque élevé de décrochage.';
-      }
-      return '${risky.length} étudiant(s) nécessitent un suivi attentif : ${risky.map((s) => "${s.nomComplet} (${s.matricule})").join(", ")}.';
-    } else {
-      return 'Analyse UniManager IA : ${students.length} étudiants suivis (${_repo.inProgressCount} en cours, ${_repo.graduatedCount} diplômés, ${_repo.suspendedCount} suspendus).';
+    final prompt = '''
+Tu es l'assistant IA d'UniManager. Réponds en français de façon précise et concise à partir des données réelles ci-dessous :
+$studentsContext
+
+Question : $question
+''';
+
+    final uri = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${ApiConfig.geminiApiKey}');
+    final response = await http.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'contents': [
+          {
+            'parts': [
+              {'text': prompt}
+            ]
+          }
+        ]
+      }),
+    );
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      return data['candidates'][0]['content']['parts'][0]['text'].toString().trim();
     }
+    return 'Erreur Gemini (${response.statusCode}) : vérifiez votre clé API.';
   }
 
   @override
@@ -140,10 +200,20 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
               children: [
                 Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
                 SizedBox(width: 8),
-                Text('Module IA UniManager'),
+                Text('Module IA (Gemini)'),
               ],
             ),
             actions: [
+              IconButton(
+                icon: Icon(
+                  Icons.key_rounded,
+                  color: ApiConfig.geminiApiKey.isNotEmpty
+                      ? AppTheme.statusActive
+                      : null,
+                ),
+                tooltip: 'Configurer clé API Gemini',
+                onPressed: _showApiKeyDialog,
+              ),
               IconButton(
                 icon: Icon(
                   _themeController.isDarkMode
@@ -157,15 +227,136 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
             bottom: TabBar(
               controller: _tabController,
               tabs: const [
-                Tab(icon: Icon(Icons.analytics_outlined), text: 'Prédictions'),
-                Tab(icon: Icon(Icons.chat_bubble_outline), text: 'Assistant IA'),
+                Tab(icon: Icon(Icons.chat_bubble_outline), text: 'Assistant Gemini'),
+                Tab(icon: Icon(Icons.analytics_outlined), text: 'Scoring Risque'),
               ],
             ),
           ),
           body: TabBarView(
             controller: _tabController,
             children: [
-              // Onglet 1 : Prédictions & Détection de décrochage
+              // Onglet 1 : Vrai Chat IA Gemini
+              Column(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    color: AppTheme.secondaryCyan.withOpacity(0.1),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Moteur : $_providerLabel',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.secondaryCyan,
+                          ),
+                        ),
+                        InkWell(
+                          onTap: _showApiKeyDialog,
+                          child: Text(
+                            ApiConfig.geminiApiKey.isNotEmpty
+                                ? 'Clé configurée'
+                                : 'Configurer clé API',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                    child: Row(
+                      children: [
+                        _quickChip('Compare les alternants et les initiaux'),
+                        const SizedBox(width: 8),
+                        _quickChip('Rédige un email d\'alerte pour les étudiants à risque'),
+                        const SizedBox(width: 8),
+                        _quickChip('Qui est le major et quel est son parcours ?'),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final msg = _messages[index];
+                        final isUser = msg['sender'] == 'user';
+                        return Align(
+                          alignment: isUser
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 10),
+                            constraints: const BoxConstraints(maxWidth: 340),
+                            decoration: BoxDecoration(
+                              color: isUser
+                                  ? AppTheme.primaryBlue
+                                  : (isDark
+                                      ? AppTheme.cardDark
+                                      : Colors.white),
+                              borderRadius: BorderRadius.circular(14),
+                              border: isUser
+                                  ? null
+                                  : Border.all(
+                                      color: isDark
+                                          ? AppTheme.cardBorderDark
+                                          : AppTheme.cardBorder),
+                            ),
+                            child: SelectableText(
+                              msg['text'] ?? '',
+                              style: TextStyle(
+                                color: isUser ? Colors.white : null,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (_isLoadingChat)
+                    const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: LinearProgressIndicator(),
+                    ),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _chatController,
+                              onSubmitted: _sendMessage,
+                              decoration: const InputDecoration(
+                                hintText: 'Demandez n\'importe quoi à Gemini...',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton.filled(
+                            onPressed: () =>
+                                _sendMessage(_chatController.text),
+                            icon: const Icon(Icons.send_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              // Onglet 2 : Scoring & Détection de décrochage
               ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -206,98 +397,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
                   ),
                   const SizedBox(height: 10),
                   ...students.map((s) => _buildPredictionCard(s, isDark)),
-                ],
-              ),
-
-              // Onglet 2 : Assistant IA Conversationnel
-              Column(
-                children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                    child: Row(
-                      children: [
-                        _quickChip('Qui est major de promotion ?'),
-                        const SizedBox(width: 8),
-                        _quickChip('Quels étudiants sont à risque ?'),
-                        const SizedBox(width: 8),
-                        _quickChip('Combien d\'alternants ?'),
-                        const SizedBox(width: 8),
-                        _quickChip('Résumé global'),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) {
-                        final msg = _messages[index];
-                        final isUser = msg['sender'] == 'user';
-                        return Align(
-                          alignment: isUser
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                            constraints: const BoxConstraints(maxWidth: 320),
-                            decoration: BoxDecoration(
-                              color: isUser
-                                  ? AppTheme.primaryBlue
-                                  : (isDark
-                                      ? AppTheme.cardDark
-                                      : Colors.white),
-                              borderRadius: BorderRadius.circular(14),
-                              border: isUser
-                                  ? null
-                                  : Border.all(
-                                      color: isDark
-                                          ? AppTheme.cardBorderDark
-                                          : AppTheme.cardBorder),
-                            ),
-                            child: Text(
-                              msg['text'] ?? '',
-                              style: TextStyle(
-                                color: isUser ? Colors.white : null,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  if (_isLoadingChat)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: LinearProgressIndicator(),
-                    ),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _chatController,
-                              onSubmitted: _sendMessage,
-                              decoration: const InputDecoration(
-                                hintText: 'Poser une question à l\'IA...',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton.filled(
-                            onPressed: () =>
-                                _sendMessage(_chatController.text),
-                            icon: const Icon(Icons.send_rounded),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ],

@@ -11,6 +11,9 @@ class ApiConfig {
   /// Port du serveur Spring Boot (8081 pour éviter le conflit avec Oracle sur 8080)
   static const int port = 8081;
 
+  /// Clé API Google Gemini optionnelle (peut aussi être saisie dans l'écran IA)
+  static String geminiApiKey = '';
+
   /// URL de base adaptée automatiquement à la plateforme :
   /// - Émulateur Android : 10.0.2.2
   /// - Web / Windows / iOS : localhost

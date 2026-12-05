@@ -1,11 +1,11 @@
 package com.unimanager.backend.controller;
 
-import com.unimanager.backend.model.AcademicRecord;
 import com.unimanager.backend.model.AnnualResult;
 import com.unimanager.backend.model.Student;
 import com.unimanager.backend.model.StudentStatus;
 import com.unimanager.backend.model.StudentType;
 import com.unimanager.backend.repository.StudentMongoRepository;
+import com.unimanager.backend.service.RealAiService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,9 +17,20 @@ import java.util.*;
 public class AiAnalysisController {
 
     private final StudentMongoRepository repository;
+    private final RealAiService realAiService;
 
-    public AiAnalysisController(StudentMongoRepository repository) {
+    public AiAnalysisController(StudentMongoRepository repository, RealAiService realAiService) {
         this.repository = repository;
+        this.realAiService = realAiService;
+    }
+
+    @GetMapping("/status")
+    public ResponseEntity<Map<String, Object>> getAiStatus(
+            @RequestHeader(value = "X-Gemini-Key", required = false) String overrideKey) {
+        return ResponseEntity.ok(Map.of(
+                "configured", realAiService.isConfigured(overrideKey),
+                "provider", realAiService.isConfigured(overrideKey) ? "Google Gemini LLM" : "Non configurée"
+        ));
     }
 
     @GetMapping("/insights")
@@ -86,44 +97,22 @@ public class AiAnalysisController {
     }
 
     @PostMapping("/chat")
-    public ResponseEntity<Map<String, String>> chat(@RequestBody Map<String, String> payload) {
-        String question = payload.getOrDefault("question", "").toLowerCase();
+    public ResponseEntity<Map<String, Object>> chat(
+            @RequestHeader(value = "X-Gemini-Key", required = false) String overrideKey,
+            @RequestBody Map<String, String> payload) {
+        String question = payload.getOrDefault("question", "");
         List<Student> students = repository.findByArchivedFalse();
+        return ResponseEntity.ok(realAiService.askGemini(question, students, overrideKey));
+    }
 
-        String answer;
-        if (question.contains("alternant")) {
-            long count = students.stream().filter(s -> s.getStudentType() == StudentType.alternant).count();
-            answer = "Il y a actuellement " + count + " étudiant(s) en alternance (préfixe ALTERNANT) sur " + students.size() + " dossiers actifs.";
-        } else if (question.contains("major") || question.contains("meilleur") || question.contains("classement")) {
-            Student top = students.stream()
-                    .filter(s -> !s.getHistorique().isEmpty())
-                    .max(Comparator.comparingDouble(s -> s.getHistorique().get(s.getHistorique().size() - 1).getAverage()))
-                    .orElse(null);
-            if (top != null) {
-                AcademicRecord rec = top.getHistorique().get(top.getHistorique().size() - 1);
-                answer = "Le meilleur profil actuel est " + top.getPrenom() + " " + top.getNom()
-                        + " (" + top.getMatricule() + ") avec une moyenne de " + rec.getAverage() + "/20"
-                        + (rec.getRank() != null ? " (Rang " + rec.getRank() + "/" + rec.getTotalStudents() + ")" : "") + ".";
-            } else {
-                answer = "Aucun relevé de notes n'est encore enregistré.";
-            }
-        } else if (question.contains("risque") || question.contains("difficulté") || question.contains("suspendu")) {
-            List<Student> risky = students.stream()
-                    .filter(s -> s.getStatut() == StudentStatus.suspendu ||
-                            s.getHistorique().stream().anyMatch(h -> h.getAverage() < 11.0 || h.getAnnualResult() == AnnualResult.redoublant))
-                    .toList();
-            answer = risky.isEmpty()
-                    ? "Aucun étudiant n'est actuellement détecté en risque élevé de décrochage."
-                    : risky.size() + " étudiant(s) nécessitent un suivi attentif : "
-                    + String.join(", ", risky.stream().map(s -> s.getPrenom() + " " + s.getNom() + " (" + s.getMatricule() + ")").toList()) + ".";
-        } else {
-            long enCours = students.stream().filter(s -> s.getStatut() == StudentStatus.en_cours).count();
-            long diplomes = students.stream().filter(s -> s.getStatut() == StudentStatus.diplome).count();
-            answer = "Analyse UniManager IA : " + students.size() + " étudiants actifs suivis ("
-                    + enCours + " en cours, " + diplomes + " diplômés). "
-                    + "Vous pouvez me demander le classement/major, les étudiants à risque ou les statistiques d'alternance.";
-        }
-
-        return ResponseEntity.ok(Map.of("answer", answer));
+    @PostMapping("/analyze-student/{id}")
+    public ResponseEntity<Map<String, Object>> analyzeStudent(
+            @PathVariable String id,
+            @RequestHeader(value = "X-Gemini-Key", required = false) String overrideKey) {
+        Student student = repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Étudiant introuvable : " + id));
+        String prompt = "Fais un bilan pédagogique personnalisé complet (points forts, points d'attention, recommandations et prédiction de fin de parcours) pour l'étudiant "
+                + student.getPrenom() + " " + student.getNom() + " (" + student.getMatricule() + ").";
+        return ResponseEntity.ok(realAiService.askGemini(prompt, List.of(student), overrideKey));
     }
 }
