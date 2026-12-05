@@ -130,15 +130,10 @@ class StudentApiService {
 
   Future<Map<String, dynamic>> askAiChat(String question) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/ai/chat');
-    final headers = Map<String, String>.from(ApiConfig.headers);
-    if (ApiConfig.geminiApiKey.isNotEmpty) {
-      headers['X-Gemini-Key'] = ApiConfig.geminiApiKey;
-    }
-
     final response = await http
         .post(
           uri,
-          headers: headers,
+          headers: ApiConfig.headers,
           body: jsonEncode({'question': question}),
         )
         .timeout(const Duration(seconds: 25));
@@ -152,13 +147,8 @@ class StudentApiService {
 
   Future<Map<String, dynamic>> analyzeStudentWithAi(String studentId) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/ai/analyze-student/$studentId');
-    final headers = Map<String, String>.from(ApiConfig.headers);
-    if (ApiConfig.geminiApiKey.isNotEmpty) {
-      headers['X-Gemini-Key'] = ApiConfig.geminiApiKey;
-    }
-
     final response = await http
-        .post(uri, headers: headers)
+        .post(uri, headers: ApiConfig.headers)
         .timeout(const Duration(seconds: 25));
 
     if (response.statusCode >= 200 && response.statusCode < 300) {

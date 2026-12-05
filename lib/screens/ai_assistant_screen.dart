@@ -1,8 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import '../models/student_model.dart';
-import '../services/api_config.dart';
 import '../services/student_api_service.dart';
 import '../services/student_repository.dart';
 import '../theme/app_theme.dart';
@@ -26,11 +23,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     {
       'sender': 'ai',
       'text':
-          'Bonjour ! Je suis l\'assistant IA propulsé par Google Gemini. Posez-moi n\'importe quelle question sur vos étudiants, classements, risques de décrochage, ou demandez-moi de rédiger un bilan pédagogique.'
+          'Bonjour ! Je suis l\'assistant IA d\'UniManager (propulsé par Google Gemini). Posez-moi n\'importe quelle question sur vos étudiants, classements, risques de décrochage, ou demandez-moi un bilan pédagogique.'
     }
   ];
   bool _isLoadingChat = false;
-  String _providerLabel = 'Google Gemini LLM';
+  String _providerLabel = 'Google Gemini (Backend)';
 
   @override
   void initState() {
@@ -43,58 +40,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     _tabController.dispose();
     _chatController.dispose();
     super.dispose();
-  }
-
-  void _showApiKeyDialog() {
-    final keyController = TextEditingController(text: ApiConfig.geminiApiKey);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Configurer Google Gemini AI'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Collez votre clé API Google Gemini (gratuite sur aistudio.google.com/apikey). Elle est envoyée au backend Spring Boot (ou utilisée directement).',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: keyController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Clé API Gemini',
-                hintText: 'AIzaSy...',
-                prefixIcon: Icon(Icons.key),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                ApiConfig.geminiApiKey = keyController.text.trim();
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(ApiConfig.geminiApiKey.isNotEmpty
-                      ? 'Clé Gemini enregistrée pour cette session'
-                      : 'Clé Gemini effacée (utilisation de la clé serveur)'),
-                ),
-              );
-            },
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _sendMessage(String text) async {
@@ -110,20 +55,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     String reply;
     String provider = 'Google Gemini';
     try {
-      // 1. Appel via le backend Spring Boot (/api/ai/chat)
       final res = await _api.askAiChat(question);
       reply = (res['answer'] ?? '').toString();
       provider = (res['provider'] ?? 'Gemini').toString();
-    } catch (_) {
-      // 2. Si le backend Spring Boot est hors-ligne mais la clé Gemini est renseignée dans l'app
-      if (ApiConfig.geminiApiKey.isNotEmpty) {
-        reply = await _callGeminiDirect(question);
-        provider = 'gemini-3.5-flash-lite (direct)';
-      } else {
-        reply =
-            'Backend Spring Boot hors-ligne et aucune clé Gemini saisie dans l\'application. Cliquez sur l\'icône clé en haut à droite pour saisir votre clé Gemini, ou démarrez le backend Spring Boot.';
-        provider = 'hors-ligne';
-      }
+    } catch (e) {
+      reply =
+          'Le backend Spring Boot ne répond pas sur le port 8081. Vérifiez que le serveur backend est démarré.';
+      provider = 'hors-ligne';
     }
 
     if (mounted) {
@@ -133,43 +71,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
         _isLoadingChat = false;
       });
     }
-  }
-
-  Future<String> _callGeminiDirect(String question) async {
-    final studentsContext = _repo.activeDirectoryStudents.map((s) {
-      final rec = s.latestRecord;
-      return '- ${s.nomComplet} | ${s.matricule} | ${s.studentType.label} | ${s.filiere} | ${s.niveau} | Année ${s.currentYear}/${s.programDurationYears} | Statut: ${s.statut.label}'
-          '${rec != null ? " | Moyenne: ${rec.average}/20 | Rang: ${rec.rank}/${rec.totalStudents} | Mention: ${rec.mention} | Résultat: ${rec.annualResult.label}" : ""}';
-    }).join('\n');
-
-    final prompt = '''
-Tu es l'assistant IA d'UniManager. Réponds en français de façon précise et concise à partir des données réelles ci-dessous :
-$studentsContext
-
-Question : $question
-''';
-
-    final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${ApiConfig.geminiApiKey}');
-    final response = await http.post(
-      uri,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'contents': [
-          {
-            'parts': [
-              {'text': prompt}
-            ]
-          }
-        ]
-      }),
-    );
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      return data['candidates'][0]['content']['parts'][0]['text'].toString().trim();
-    }
-    return 'Erreur Gemini (${response.statusCode}) : vérifiez votre clé API.';
   }
 
   @override
@@ -206,16 +107,6 @@ Question : $question
             actions: [
               IconButton(
                 icon: Icon(
-                  Icons.key_rounded,
-                  color: ApiConfig.geminiApiKey.isNotEmpty
-                      ? AppTheme.statusActive
-                      : null,
-                ),
-                tooltip: 'Configurer clé API Gemini',
-                onPressed: _showApiKeyDialog,
-              ),
-              IconButton(
-                icon: Icon(
                   _themeController.isDarkMode
                       ? Icons.light_mode_rounded
                       : Icons.dark_mode_rounded,
@@ -242,31 +133,13 @@ Question : $question
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     color: AppTheme.secondaryCyan.withOpacity(0.1),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Moteur : $_providerLabel',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.secondaryCyan,
-                          ),
-                        ),
-                        InkWell(
-                          onTap: _showApiKeyDialog,
-                          child: Text(
-                            ApiConfig.geminiApiKey.isNotEmpty
-                                ? 'Clé configurée'
-                                : 'Configurer clé API',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Moteur : $_providerLabel',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.secondaryCyan,
+                      ),
                     ),
                   ),
                   SingleChildScrollView(
