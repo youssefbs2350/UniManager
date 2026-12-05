@@ -746,37 +746,6 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _metricTile(
-                        'Moyenne globale parcours',
-                        student.cumulativeAverage != null
-                            ? '${student.cumulativeAverage!.toStringAsFixed(2)}/20'
-                            : '--',
-                        AppTheme.primaryBlue,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _metricTile(
-                        'Relevés validés',
-                        '${student.completedYearsCount} / ${student.programDurationYears} ans',
-                        student.hasCompleteTranscriptsForGraduation
-                            ? AppTheme.statusGraduated
-                            : AppTheme.secondaryCyan,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  student.hasCompleteTranscriptsForGraduation
-                      ? 'Tous les relevés, moyennes et statistiques du parcours sont validés (Diplômé).'
-                      : 'Condition Diplômé : tous les relevés (notes + moyenne + classement) des ${student.programDurationYears} années doivent être validés.',
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                ),
               ],
             ),
           ),

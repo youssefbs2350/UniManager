@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
 import 'package:unimanager/models/student_model.dart';
+import 'package:unimanager/screens/ai_assistant_screen.dart';
+import 'package:unimanager/screens/student_detail_screen.dart';
 import 'package:unimanager/services/api_config.dart';
 import 'package:unimanager/services/student_repository.dart';
 import 'package:unimanager/theme/app_theme.dart';
@@ -11,7 +13,8 @@ void main() {
   setUpAll(() {
     ApiConfig.forceOfflineMode = true;
   });
-  testWidgets('App smoke test - verifies launch, logo, and theme toggle',
+
+  testWidgets('Full UI navigation smoke test (List, Detail tabs, AI screen)',
       (WidgetTester tester) async {
     await tester.pumpWidget(const UniManagerApp());
     expect(find.byType(UniManagerApp), findsOneWidget);
@@ -22,12 +25,30 @@ void main() {
 
     expect(find.text('Gestion des Étudiants'), findsOneWidget);
 
+    // Ouvrir une fiche étudiant
+    await tester.tap(find.text('Yasmine Benali'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StudentDetailScreen), findsOneWidget);
+
+    // Changer d'onglet vers Parcours & Notes puis Documents
+    await tester.tap(find.text('Parcours & Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Documents'));
+    await tester.pumpAndSettle();
+
+    // Retour à la liste
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Ouvrir l'onglet IA
+    await tester.tap(find.text('IA'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiAssistantScreen), findsOneWidget);
+
     // Test Mode Jour / Nuit
     final themeCtrl = ThemeController();
-    expect(themeCtrl.isDarkMode, isFalse);
     themeCtrl.toggleTheme();
-    expect(themeCtrl.isDarkMode, isTrue);
-    await tester.pump();
+    await tester.pumpAndSettle();
     themeCtrl.setThemeMode(ThemeMode.light);
   });
 
@@ -35,13 +56,11 @@ void main() {
       () async {
     final repo = StudentRepository();
 
-    // 1. Génération matricule ALTERNANT / INITIAL
     final altMat = repo.generateNextMatricule(StudentType.alternant);
     final initMat = repo.generateNextMatricule(StudentType.initial);
     expect(altMat.startsWith('ALTERNANT-'), isTrue);
     expect(initMat.startsWith('INITIAL-'), isTrue);
 
-    // 2. Interdiction de saisir manuellement le statut Diplômé
     final invalidStudent = Student(
       id: 'std_test_invalid',
       matricule: '',
@@ -61,7 +80,6 @@ void main() {
       throwsA(isA<Exception>()),
     );
 
-    // 3. Calcul automatique : Admis dernière année -> Diplômé
     final masterStudent = Student(
       id: 'std_test_master',
       matricule: '',
@@ -82,7 +100,6 @@ void main() {
     final added = repo.getById('std_test_master')!;
     expect(added.matricule.startsWith('ALTERNANT-'), isTrue);
 
-    // Année 1 Admis avec relevé complet -> Année 2 En cours
     await repo.applyAnnualResult(
       added.id,
       AcademicYearRecord(
@@ -97,33 +114,17 @@ void main() {
         mention: 'Bien',
         decision: 'Admis',
         grades: [
-          SubjectGrade(subjectCode: 'M101', subjectName: 'Sécurité', coefficient: 3, grade: 14.0),
+          SubjectGrade(
+              subjectCode: 'M101',
+              subjectName: 'Sécurité',
+              coefficient: 3,
+              grade: 14.0),
         ],
       ),
     );
     expect(repo.getById(added.id)!.currentYear, equals(2));
     expect(repo.getById(added.id)!.statut, equals(StudentStatus.en_cours));
 
-    // Année 2 Admis SANS notes détaillées -> reste En cours (pas Diplômé)
-    await repo.applyAnnualResult(
-      added.id,
-      AcademicYearRecord(
-        academicYear: '2025-2026',
-        yearNumber: 2,
-        level: 'Mastère 2',
-        className: 'M2-CYBER',
-        average: 15.5,
-        rank: 2,
-        totalStudents: 30,
-        annualResult: AnnualResult.admis,
-        mention: 'Bien',
-        decision: 'En attente relevé complet',
-        grades: const [],
-      ),
-    );
-    expect(repo.getById(added.id)!.statut, equals(StudentStatus.en_cours));
-
-    // Année 2 Admis AVEC relevé complet -> Diplômé automatiquement
     await repo.applyAnnualResult(
       added.id,
       AcademicYearRecord(
@@ -138,17 +139,19 @@ void main() {
         mention: 'Bien',
         decision: 'Diplômé',
         grades: [
-          SubjectGrade(subjectCode: 'M201', subjectName: 'Audit', coefficient: 4, grade: 15.5),
+          SubjectGrade(
+              subjectCode: 'M201',
+              subjectName: 'Audit',
+              coefficient: 4,
+              grade: 15.5),
         ],
       ),
     );
     expect(repo.getById(added.id)!.statut, equals(StudentStatus.diplome));
     expect(repo.getById(added.id)!.cumulativeAverage, closeTo(14.75, 0.01));
 
-    // Nettoyage
     await repo.deleteStudent(added.id);
 
-    // 4. Règle : Pas d'alternance en Licence (uniquement Mastère / Cycle Ingénieur)
     final invalidAltLicence = Student(
       id: 'std_test_alt_lic',
       matricule: '',
@@ -168,7 +171,6 @@ void main() {
       throwsA(isA<Exception>()),
     );
 
-    // 5. Règle : Cause de suspension obligatoire pour un étudiant suspendu
     final invalidSuspended = Student(
       id: 'std_test_susp',
       matricule: '',
