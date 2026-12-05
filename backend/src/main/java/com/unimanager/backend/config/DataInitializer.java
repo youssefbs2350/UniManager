@@ -22,8 +22,8 @@ public class DataInitializer {
 
             Student s1 = new Student();
             s1.setId("std_01");
-            s1.setStudentType(StudentType.alternant);
-            s1.setMatricule("ALTERNANT-2026-0001");
+            s1.setStudentType(StudentType.initial);
+            s1.setMatricule("INITIAL-2026-0001");
             s1.setNom("Benali");
             s1.setPrenom("Yasmine");
             s1.setDateNaissance(LocalDate.of(2003, 4, 15));
@@ -39,7 +39,7 @@ public class DataInitializer {
             s1.setAdresse("Résidence Universitaire Al-Amal, Bâtiment C");
             s1.setDocuments(List.of(
                     new StudentDocument("doc_1", "Carte Nationale d'Identité (CNIE)", "Identité", "cnie_yasmine_benali.pdf", Instant.now(), true),
-                    new StudentDocument("doc_2", "Contrat d'Alternance Entreprise", "Administratif", "contrat_alternance_2026.pdf", Instant.now(), true)
+                    new StudentDocument("doc_2", "Attestation du Baccalauréat Scientifique", "Baccalauréat", "bac_scientifique_2022.pdf", Instant.now(), true)
             ));
             s1.setHistorique(List.of(
                     new AcademicRecord("2023-2024", 1, "Licence 1", "L1-INFO-C", 15.65, 3, 42, AnnualResult.admis, "Bien", "Admis en 2ème année",
@@ -58,8 +58,8 @@ public class DataInitializer {
 
             Student s2 = new Student();
             s2.setId("std_02");
-            s2.setStudentType(StudentType.initial);
-            s2.setMatricule("INITIAL-2026-0002");
+            s2.setStudentType(StudentType.alternant);
+            s2.setMatricule("ALTERNANT-2026-0002");
             s2.setNom("El Amrani");
             s2.setPrenom("Karim");
             s2.setDateNaissance(LocalDate.of(2002, 11, 20));

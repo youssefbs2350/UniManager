@@ -178,6 +178,15 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     // Règle CDC : "Diplômé" ne peut pas être saisi manuellement
     final allowedStatuses = [StudentStatus.en_cours, StudentStatus.suspendu];
 
+    final bool alternanceAllowed =
+        _repo.isAlternanceAllowedForNiveau(_selectedNiveau);
+    if (!alternanceAllowed && _selectedType == StudentType.alternant) {
+      _selectedType = StudentType.initial;
+      if (!isEditing) {
+        _matriculeController.text = _repo.generateNextMatricule(_selectedType);
+      }
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? 'Modifier le dossier' : 'Nouvel Étudiant'),
@@ -204,11 +213,16 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<StudentType>(
               initialValue: _selectedType,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Type d\'étudiant *',
-                prefixIcon: Icon(Icons.category_outlined),
+                prefixIcon: const Icon(Icons.category_outlined),
+                helperText: alternanceAllowed
+                    ? 'Alternance disponible en Mastère et Cycle Ingénieur'
+                    : 'Licence : uniquement Formation initiale (pas d\'alternance)',
               ),
-              items: StudentType.values
+              items: (alternanceAllowed
+                      ? StudentType.values
+                      : [StudentType.initial])
                   .map((t) => DropdownMenuItem(
                         value: t,
                         child: Text('${t.label} (${t.matriculePrefix})'),

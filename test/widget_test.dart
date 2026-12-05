@@ -121,5 +121,25 @@ void main() {
 
     // Nettoyage
     await repo.deleteStudent(added.id);
+
+    // 4. Règle : Pas d'alternance en Licence (uniquement Mastère / Cycle Ingénieur)
+    final invalidAltLicence = Student(
+      id: 'std_test_alt_lic',
+      matricule: '',
+      studentType: StudentType.alternant,
+      nom: 'Test',
+      prenom: 'LicenceAlt',
+      dateNaissance: DateTime(2004, 1, 1),
+      email: 'alt.licence@unimanager.edu',
+      telephone: '0622222222',
+      filiere: 'Génie Logiciel',
+      niveau: 'Licence 3 (L3)',
+      classe: 'L3-GL-A',
+      statut: StudentStatus.en_cours,
+    );
+    expect(
+      () => repo.addStudent(invalidAltLicence),
+      throwsA(isA<Exception>()),
+    );
   });
 }

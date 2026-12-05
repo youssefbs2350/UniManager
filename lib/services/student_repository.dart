@@ -58,25 +58,32 @@ class StudentRepository extends ChangeNotifier {
         'Licence 3 (L3)',
         'Mastère 1 (M1)',
         'Mastère 2 (M2)',
+        'Cycle Ingénieur 1 (ING1)',
+        'Cycle Ingénieur 2 (ING2)',
+        'Cycle Ingénieur 3 (ING3)',
       ];
+
+  bool isAlternanceAllowedForNiveau(String niveau) {
+    return !niveau.toLowerCase().contains('licence');
+  }
 
   int getDurationForNiveau(String niveau) {
     if (niveau.contains('Mastère') || niveau.contains('Master')) {
       return 2;
     }
-    return 3;
+    return 3; // Licence (3 ans) ou Cycle Ingénieur (3 ans)
   }
 
   List<String> getClassesForFiliere(String filiere) {
     switch (filiere) {
       case 'Génie Logiciel':
-        return ['L3-GL-A', 'L3-GL-B', 'M1-GL', 'M2-GL'];
+        return ['L3-GL-A', 'L3-GL-B', 'M1-GL', 'M2-GL', 'ING2-GL'];
       case 'Intelligence Artificielle & Data':
-        return ['L3-IA-A', 'M1-DS', 'M2-IA'];
+        return ['L3-IA-A', 'M1-DS', 'M2-IA', 'ING3-IA'];
       case 'Systèmes & Réseaux Informatiques':
-        return ['L2-SRI', 'L3-SRI-A', 'M1-SRI'];
+        return ['L2-SRI', 'L3-SRI-A', 'M1-SRI', 'ING2-SRI'];
       case 'Cybersécurité':
-        return ['M1-CYBER', 'M2-CYBER'];
+        return ['M1-CYBER', 'M2-CYBER', 'ING3-CYBER'];
       case 'Management des SI':
         return ['L3-MSI', 'M1-MSI', 'M2-MSI'];
       default:
@@ -136,6 +143,11 @@ class StudentRepository extends ChangeNotifier {
     if (student.classe.trim().isEmpty) {
       throw Exception('Un étudiant doit obligatoirement être rattaché à une classe.');
     }
+    if (student.studentType == StudentType.alternant &&
+        !isAlternanceAllowedForNiveau(student.niveau)) {
+      throw Exception(
+          'L\'alternance n\'est pas disponible en Licence (uniquement en Mastère ou Cycle Ingénieur).');
+    }
 
     var created = student.copyWith(matricule: generatedMatricule);
     if (ApiConfig.isOnline) {
@@ -165,6 +177,11 @@ class StudentRepository extends ChangeNotifier {
     if (!isEmailAvailable(student.email,
         excludeStudentId: student.id, status: student.statut)) {
       throw Exception('Cette adresse email est déjà utilisée par un compte actif.');
+    }
+    if (student.studentType == StudentType.alternant &&
+        !isAlternanceAllowedForNiveau(student.niveau)) {
+      throw Exception(
+          'L\'alternance n\'est pas disponible en Licence (uniquement en Mastère ou Cycle Ingénieur).');
     }
 
     // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien conservé dans l'historique
@@ -382,8 +399,8 @@ class StudentRepository extends ChangeNotifier {
     _students.addAll([
       Student(
         id: 'std_01',
-        studentType: StudentType.alternant,
-        matricule: 'ALTERNANT-2026-0001',
+        studentType: StudentType.initial,
+        matricule: 'INITIAL-2026-0001',
         nom: 'Benali',
         prenom: 'Yasmine',
         dateNaissance: DateTime(2003, 4, 15),
@@ -408,9 +425,9 @@ class StudentRepository extends ChangeNotifier {
           ),
           StudentDocument(
             id: 'doc_2',
-            title: 'Contrat d\'Alternance Entreprise',
-            category: 'Administratif',
-            fileName: 'contrat_alternance_2026.pdf',
+            title: 'Attestation du Baccalauréat Scientifique',
+            category: 'Baccalauréat',
+            fileName: 'bac_scientifique_2022.pdf',
             uploadDate: DateTime(2025, 9, 2),
             isVerified: true,
           ),
@@ -454,8 +471,8 @@ class StudentRepository extends ChangeNotifier {
       ),
       Student(
         id: 'std_02',
-        studentType: StudentType.initial,
-        matricule: 'INITIAL-2026-0002',
+        studentType: StudentType.alternant,
+        matricule: 'ALTERNANT-2026-0002',
         nom: 'El Amrani',
         prenom: 'Karim',
         dateNaissance: DateTime(2002, 11, 20),

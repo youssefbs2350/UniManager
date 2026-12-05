@@ -97,6 +97,8 @@ public class StudentService {
             throw new IllegalArgumentException("Un étudiant doit obligatoirement être rattaché à une classe.");
         }
 
+        validateAlternanceEligibility(student.getStudentType(), student.getNiveau());
+
         if (student.getDateCreation() == null) {
             student.setDateCreation(Instant.now());
         }
@@ -117,6 +119,8 @@ public class StudentService {
             repository.existsByEmailIgnoreCaseAndStatutNotAndIdNot(cleanEmail, StudentStatus.suspendu, id)) {
             throw new IllegalArgumentException("Cette adresse email est déjà utilisée par un compte actif.");
         }
+
+        validateAlternanceEligibility(updated.getStudentType(), updated.getNiveau());
 
         // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien est conservé dans l'historique
         if (updated.getStudentType() != null && updated.getStudentType() != existing.getStudentType()) {
@@ -186,6 +190,12 @@ public class StudentService {
      * Calcul automatique de l'année et du statut à partir du résultat annuel (Module 4)
      * et de la durée du parcours.
      */
+    private void validateAlternanceEligibility(StudentType type, String niveau) {
+        if (type == StudentType.alternant && niveau != null && niveau.toLowerCase().contains("licence")) {
+            throw new IllegalArgumentException("L'alternance n'est pas disponible en Licence (uniquement en Mastère ou Cycle Ingénieur).");
+        }
+    }
+
     public Student applyAnnualResult(String id, AcademicRecord record) {
         Student student = getStudentById(id);
 
