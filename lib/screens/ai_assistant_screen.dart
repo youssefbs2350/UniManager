@@ -118,7 +118,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
       // 2. Si le backend Spring Boot est hors-ligne mais la clé Gemini est renseignée dans l'app
       if (ApiConfig.geminiApiKey.isNotEmpty) {
         reply = await _callGeminiDirect(question);
-        provider = 'gemini-2.5-flash (direct)';
+        provider = 'gemini-3.5-flash-lite (direct)';
       } else {
         reply =
             'Backend Spring Boot hors-ligne et aucune clé Gemini saisie dans l\'application. Cliquez sur l\'icône clé en haut à droite pour saisir votre clé Gemini, ou démarrez le backend Spring Boot.';
@@ -150,7 +150,7 @@ Question : $question
 ''';
 
     final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${ApiConfig.geminiApiKey}');
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${ApiConfig.geminiApiKey}');
     final response = await http.post(
       uri,
       headers: {'Content-Type': 'application/json'},

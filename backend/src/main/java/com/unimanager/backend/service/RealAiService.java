@@ -21,7 +21,7 @@ public class RealAiService {
     @Value("${ai.gemini.api-key:}")
     private String configuredApiKey;
 
-    @Value("${ai.gemini.model:gemini-2.5-flash}")
+    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
     private String model;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
