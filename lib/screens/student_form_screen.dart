@@ -188,12 +188,6 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
 
     final bool alternanceAllowed =
         _repo.isAlternanceAllowedForNiveau(_selectedNiveau);
-    if (!alternanceAllowed && _selectedType == StudentType.alternant) {
-      _selectedType = StudentType.initial;
-      if (!isEditing) {
-        _matriculeController.text = _repo.generateNextMatricule(_selectedType);
-      }
-    }
 
     return Scaffold(
       appBar: AppBar(
@@ -380,7 +374,19 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                             child: Text(n, overflow: TextOverflow.ellipsis)))
                         .toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedNiveau = val);
+                      if (val != null) {
+                        setState(() {
+                          _selectedNiveau = val;
+                          if (!_repo.isAlternanceAllowedForNiveau(val) &&
+                              _selectedType == StudentType.alternant) {
+                            _selectedType = StudentType.initial;
+                            if (!isEditing) {
+                              _matriculeController.text =
+                                  _repo.generateNextMatricule(_selectedType);
+                            }
+                          }
+                        });
+                      }
                     },
                   ),
                 ),
