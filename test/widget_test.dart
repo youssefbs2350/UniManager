@@ -56,10 +56,12 @@ void main() {
       () async {
     final repo = StudentRepository();
 
-    final altMat = repo.generateNextMatricule(StudentType.alternant);
-    final initMat = repo.generateNextMatricule(StudentType.initial);
-    expect(altMat.startsWith('ALTERNANT-'), isTrue);
-    expect(initMat.startsWith('INITIAL-'), isTrue);
+    final altMat = repo.generateNextMatricule(
+        StudentType.alternant, 'Génie Logiciel', 'F');
+    final initMat = repo.generateNextMatricule(
+        StudentType.initial, 'Intelligence Artificielle & Data', 'M');
+    expect(altMat.startsWith('ALT_GL_F_'), isTrue);
+    expect(initMat.startsWith('INIT_IAD_M_'), isTrue);
 
     final invalidStudent = Student(
       id: 'std_test_invalid',
@@ -98,7 +100,7 @@ void main() {
     );
     await repo.addStudent(masterStudent);
     final added = repo.getById('std_test_master')!;
-    expect(added.matricule.startsWith('ALTERNANT-'), isTrue);
+    expect(added.matricule.startsWith('ALT_CYBER_M_'), isTrue);
 
     await repo.applyAnnualResult(
       added.id,

@@ -16,15 +16,15 @@ public class DataInitializer {
     @Bean
     CommandLineRunner initDatabase(StudentMongoRepository repository) {
         return args -> {
-            if (repository.findByMatriculeIgnoreCase("INITIAL-2026-0001").isPresent()) {
-                return; // Déjà migré vers le schéma CDC v1.3
+            if (repository.findByMatriculeIgnoreCase("INIT_GL_F_0001").isPresent()) {
+                return; // Déjà migré vers le format PARCOURS_SPÉCIALITÉ_GENRE_ID
             }
-            repository.deleteAll(); // Nettoie les anciens documents v1.0 incompatibles
+            repository.deleteAll();
 
             Student s1 = new Student();
             s1.setId("std_01");
             s1.setStudentType(StudentType.initial);
-            s1.setMatricule("INITIAL-2026-0001");
+            s1.setMatricule("INIT_GL_F_0001");
             s1.setNom("Benali");
             s1.setPrenom("Yasmine");
             s1.setDateNaissance(LocalDate.of(2003, 4, 15));
@@ -60,7 +60,7 @@ public class DataInitializer {
             Student s2 = new Student();
             s2.setId("std_02");
             s2.setStudentType(StudentType.alternant);
-            s2.setMatricule("ALTERNANT-2026-0002");
+            s2.setMatricule("ALT_IAD_M_0002");
             s2.setNom("El Amrani");
             s2.setPrenom("Karim");
             s2.setDateNaissance(LocalDate.of(2002, 11, 20));
@@ -88,7 +88,7 @@ public class DataInitializer {
             Student s3 = new Student();
             s3.setId("std_03");
             s3.setStudentType(StudentType.initial);
-            s3.setMatricule("INITIAL-2026-0003");
+            s3.setMatricule("INIT_SRI_F_0003");
             s3.setNom("Tazi");
             s3.setPrenom("Salma");
             s3.setDateNaissance(LocalDate.of(2004, 2, 8));
@@ -113,7 +113,7 @@ public class DataInitializer {
             Student s4 = new Student();
             s4.setId("std_04");
             s4.setStudentType(StudentType.alternant);
-            s4.setMatricule("ALTERNANT-2026-0004");
+            s4.setMatricule("ALT_CYBER_M_0004");
             s4.setNom("Mansouri");
             s4.setPrenom("Omar");
             s4.setDateNaissance(LocalDate.of(2001, 7, 30));
@@ -143,7 +143,7 @@ public class DataInitializer {
             Student s5 = new Student();
             s5.setId("std_05");
             s5.setStudentType(StudentType.initial);
-            s5.setMatricule("INITIAL-2026-0005");
+            s5.setMatricule("INIT_GL_M_0005");
             s5.setNom("Chraibi");
             s5.setPrenom("Mehdi");
             s5.setDateNaissance(LocalDate.of(2003, 10, 12));
@@ -174,7 +174,7 @@ public class DataInitializer {
             Student s6 = new Student();
             s6.setId("std_06");
             s6.setStudentType(StudentType.alternant);
-            s6.setMatricule("ALTERNANT-2026-0006");
+            s6.setMatricule("ALT_MSI_F_0006");
             s6.setNom("Berrada");
             s6.setPrenom("Amina");
             s6.setDateNaissance(LocalDate.of(2003, 5, 25));

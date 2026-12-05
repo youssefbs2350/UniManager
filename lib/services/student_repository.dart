@@ -109,13 +109,42 @@ class StudentRepository extends ChangeNotifier {
         s.email.toLowerCase() == clean);
   }
 
-  /// Génère un matricule structuré TYPE-ANNÉE-NUMÉRO (ex: ALTERNANT-2026-0001)
-  String generateNextMatricule(StudentType type) {
-    final year = DateTime.now().year;
+  String resolveFiliereCode(String filiere) {
+    final lower = filiere.toLowerCase();
+    if (lower.contains('génie logiciel') || lower.contains('genie logiciel')) {
+      return 'GL';
+    }
+    if (lower.contains('intelligence artificielle') || lower.contains('data')) {
+      return 'IAD';
+    }
+    if (lower.contains('systèmes') ||
+        lower.contains('réseaux') ||
+        lower.contains('reseaux')) {
+      return 'SRI';
+    }
+    if (lower.contains('cybersécurité') || lower.contains('cybersecurite')) {
+      return 'CYBER';
+    }
+    if (lower.contains('management')) {
+      return 'MSI';
+    }
+    final cleaned =
+        filiere.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    return cleaned.length >= 3 ? cleaned.substring(0, 3) : cleaned;
+  }
+
+  /// Génère un matricule structuré PARCOURS_SPÉCIALITÉ_GENRE_ID
+  /// Exemples : ALT_GL_F_0001, INIT_IAD_M_0002
+  String generateNextMatricule(
+      StudentType type, String filiere, String genre) {
+    final parcoursCode = type == StudentType.alternant ? 'ALT' : 'INIT';
+    final specCode = resolveFiliereCode(filiere);
+    final genreCode = genre.trim().toUpperCase() == 'F' ? 'F' : 'M';
     int seq = _students.length + 1;
     String candidate;
     do {
-      candidate = '${type.matriculePrefix}-$year-${seq.toString().padLeft(4, '0')}';
+      candidate =
+          '${parcoursCode}_${specCode}_${genreCode}_${seq.toString().padLeft(4, '0')}';
       seq++;
     } while (!isMatriculeUnique(candidate));
     return candidate;
@@ -130,7 +159,8 @@ class StudentRepository extends ChangeNotifier {
     }
 
     final generatedMatricule = student.matricule.trim().isEmpty
-        ? generateNextMatricule(student.studentType)
+        ? generateNextMatricule(
+            student.studentType, student.filiere, student.genre)
         : student.matricule.trim().toUpperCase();
 
     if (!isMatriculeUnique(generatedMatricule)) {
@@ -208,13 +238,16 @@ class StudentRepository extends ChangeNotifier {
           'La cause de suspension est obligatoire pour un étudiant suspendu.');
     }
 
-    // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien conservé dans l'historique
+    // Règle CDC : Si le type, la spécialité ou le genre change, un nouveau matricule est généré et l'ancien conservé
     var toSave = student;
-    if (student.studentType != existing.studentType) {
+    if (student.studentType != existing.studentType ||
+        student.filiere != existing.filiere ||
+        student.genre != existing.genre) {
       final history = List<String>.from(existing.matriculeHistory)
         ..add(existing.matricule);
       toSave = student.copyWith(
-        matricule: generateNextMatricule(student.studentType),
+        matricule: generateNextMatricule(
+            student.studentType, student.filiere, student.genre),
         matriculeHistory: history,
       );
     }
@@ -444,7 +477,7 @@ class StudentRepository extends ChangeNotifier {
       Student(
         id: 'std_01',
         studentType: StudentType.initial,
-        matricule: 'INITIAL-2026-0001',
+        matricule: 'INIT_GL_F_0001',
         nom: 'Benali',
         prenom: 'Yasmine',
         dateNaissance: DateTime(2003, 4, 15),
@@ -516,7 +549,7 @@ class StudentRepository extends ChangeNotifier {
       Student(
         id: 'std_02',
         studentType: StudentType.alternant,
-        matricule: 'ALTERNANT-2026-0002',
+        matricule: 'ALT_IAD_M_0002',
         nom: 'El Amrani',
         prenom: 'Karim',
         dateNaissance: DateTime(2002, 11, 20),
@@ -562,7 +595,7 @@ class StudentRepository extends ChangeNotifier {
       Student(
         id: 'std_03',
         studentType: StudentType.initial,
-        matricule: 'INITIAL-2026-0003',
+        matricule: 'INIT_SRI_F_0003',
         nom: 'Tazi',
         prenom: 'Salma',
         dateNaissance: DateTime(2004, 2, 8),
@@ -608,7 +641,7 @@ class StudentRepository extends ChangeNotifier {
       Student(
         id: 'std_04',
         studentType: StudentType.alternant,
-        matricule: 'ALTERNANT-2026-0004',
+        matricule: 'ALT_CYBER_M_0004',
         nom: 'Mansouri',
         prenom: 'Omar',
         dateNaissance: DateTime(2001, 7, 30),
@@ -670,7 +703,7 @@ class StudentRepository extends ChangeNotifier {
       Student(
         id: 'std_05',
         studentType: StudentType.initial,
-        matricule: 'INITIAL-2026-0005',
+        matricule: 'INIT_GL_M_0005',
         nom: 'Chraibi',
         prenom: 'Mehdi',
         dateNaissance: DateTime(2003, 10, 12),
@@ -733,7 +766,7 @@ class StudentRepository extends ChangeNotifier {
       Student(
         id: 'std_06',
         studentType: StudentType.alternant,
-        matricule: 'ALTERNANT-2026-0006',
+        matricule: 'ALT_MSI_F_0006',
         nom: 'Berrada',
         prenom: 'Amina',
         dateNaissance: DateTime(2003, 5, 25),

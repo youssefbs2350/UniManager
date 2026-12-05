@@ -55,8 +55,9 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _selectedStatus = s.statut;
       _selectedGenre = s.genre;
     } else {
-      _matriculeController =
-          TextEditingController(text: _repo.generateNextMatricule(_selectedType));
+      _matriculeController = TextEditingController(
+          text: _repo.generateNextMatricule(
+              _selectedType, _selectedFiliere, _selectedGenre));
       _nomController = TextEditingController();
       _prenomController = TextEditingController();
       _emailController = TextEditingController();
@@ -220,23 +221,25 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 prefixIcon: const Icon(Icons.category_outlined),
                 helperText: alternanceAllowed
                     ? 'Alternance disponible en Mastère et Cycle Ingénieur'
-                    : 'Licence : uniquement Formation initiale (pas d\'alternance)',
+                    : 'Sélectionner Alternant basculera le niveau en Mastère 1',
               ),
-              items: (alternanceAllowed
-                      ? StudentType.values
-                      : [StudentType.initial])
+              items: StudentType.values
                   .map((t) => DropdownMenuItem(
                         value: t,
-                        child: Text('${t.label} (${t.matriculePrefix})'),
+                        child: Text('${t.label} (${t == StudentType.alternant ? "ALT" : "INIT"})'),
                       ))
                   .toList(),
               onChanged: (val) {
                 if (val != null) {
                   setState(() {
                     _selectedType = val;
+                    if (val == StudentType.alternant &&
+                        !_repo.isAlternanceAllowedForNiveau(_selectedNiveau)) {
+                      _selectedNiveau = 'Mastère 1 (M1)';
+                    }
                     if (!isEditing) {
-                      _matriculeController.text =
-                          _repo.generateNextMatricule(val);
+                      _matriculeController.text = _repo.generateNextMatricule(
+                          _selectedType, _selectedFiliere, _selectedGenre);
                     }
                   });
                 }
@@ -274,8 +277,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     controller: _matriculeController,
                     readOnly: true,
                     decoration: const InputDecoration(
-                      labelText: 'Matricule généré (TYPE-ANNÉE-NUMÉRO)',
-                      helperText: 'Généré automatiquement selon le type',
+                      labelText: 'Matricule (PARCOURS_SPÉCIALITÉ_GENRE_ID)',
+                      helperText: 'Généré automatiquement selon parcours, spécialité et genre',
                     ),
                   ),
                 ),
@@ -289,7 +292,16 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                       DropdownMenuItem(value: 'F', child: Text('Femme')),
                     ],
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedGenre = val);
+                      if (val != null) {
+                        setState(() {
+                          _selectedGenre = val;
+                          if (!isEditing) {
+                            _matriculeController.text =
+                                _repo.generateNextMatricule(_selectedType,
+                                    _selectedFiliere, _selectedGenre);
+                          }
+                        });
+                      }
                     },
                   ),
                 ),
@@ -356,6 +368,10 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     _selectedFiliere = val;
                     final list = _repo.getClassesForFiliere(val);
                     _selectedClasse = list.isNotEmpty ? list.first : null;
+                    if (!isEditing) {
+                      _matriculeController.text = _repo.generateNextMatricule(
+                          _selectedType, _selectedFiliere, _selectedGenre);
+                    }
                   });
                 }
               },
@@ -382,7 +398,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                             _selectedType = StudentType.initial;
                             if (!isEditing) {
                               _matriculeController.text =
-                                  _repo.generateNextMatricule(_selectedType);
+                                  _repo.generateNextMatricule(_selectedType,
+                                      _selectedFiliere, _selectedGenre);
                             }
                           }
                         });

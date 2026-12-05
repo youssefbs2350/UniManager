@@ -75,9 +75,10 @@ public class StudentService {
             student.setStatut(StudentStatus.en_cours);
         }
 
-        // Génération automatique du matricule selon le type d'étudiant (TYPE-ANNÉE-NUMÉRO)
+        // Génération automatique du matricule selon le format PARCOURS_SPÉCIALITÉ_GENRE_ID
         if (student.getMatricule() == null || student.getMatricule().isBlank()) {
-            student.setMatricule(matriculeGenerator.generateUniqueMatricule(student.getStudentType()));
+            student.setMatricule(matriculeGenerator.generateUniqueMatricule(
+                    student.getStudentType(), student.getFiliere(), student.getGenre()));
         } else {
             student.setMatricule(student.getMatricule().trim().toUpperCase());
             if (repository.existsByMatriculeIgnoreCase(student.getMatricule())) {
@@ -127,13 +128,20 @@ public class StudentService {
         validateAlternanceEligibility(updated.getStudentType(), updated.getNiveau());
         validateSuspensionReason(updated.getStatut(), updated.getSuspensionReason());
 
-        // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien est conservé dans l'historique
-        if (updated.getStudentType() != null && updated.getStudentType() != existing.getStudentType()) {
+        // Règle CDC : Si le type, la spécialité ou le genre change, un nouveau matricule est généré et l'ancien conservé
+        boolean typeChanged = updated.getStudentType() != null && updated.getStudentType() != existing.getStudentType();
+        boolean filiereChanged = updated.getFiliere() != null && !updated.getFiliere().equalsIgnoreCase(existing.getFiliere());
+        boolean genreChanged = updated.getGenre() != null && !updated.getGenre().equalsIgnoreCase(existing.getGenre());
+
+        if (typeChanged || filiereChanged || genreChanged) {
             if (existing.getMatricule() != null && !existing.getMatricule().isBlank()) {
                 existing.getMatriculeHistory().add(existing.getMatricule());
             }
-            existing.setStudentType(updated.getStudentType());
-            existing.setMatricule(matriculeGenerator.generateUniqueMatricule(updated.getStudentType()));
+            if (updated.getStudentType() != null) {
+                existing.setStudentType(updated.getStudentType());
+            }
+            existing.setMatricule(matriculeGenerator.generateUniqueMatricule(
+                    existing.getStudentType(), updated.getFiliere(), updated.getGenre()));
         } else if (updated.getMatricule() != null && !updated.getMatricule().isBlank()) {
             String cleanMatricule = updated.getMatricule().trim().toUpperCase();
             if (repository.existsByMatriculeIgnoreCaseAndIdNot(cleanMatricule, id)) {
