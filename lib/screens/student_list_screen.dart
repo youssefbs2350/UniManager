@@ -523,42 +523,87 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 color: isDark ? AppTheme.cardBorderDark : AppTheme.cardBorder,
               ),
               const SizedBox(height: 8),
+              // Avancement dans le parcours + ce qu'il reste
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
-                      '${student.filiere} • Année ${student.currentYear}/${student.programDurationYears}',
+                      '${student.filiere} • Année ${student.currentYear}/${student.programDurationYears} (${student.remainingYearsLabel})',
                       style: TextStyle(
                         fontSize: 12,
                         color: subtitleColor,
+                        fontWeight: FontWeight.w500,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (student.latestAverage != null)
-                    Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppTheme.statusActive.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '${student.latestAverage!.toStringAsFixed(2)}/20',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.statusActive,
-                        ),
-                      ),
-                    ),
                   Icon(Icons.arrow_forward_ios, size: 14, color: subtitleColor),
                 ],
               ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: student.progressRatio,
+                  minHeight: 5,
+                  color: student.statut == StudentStatus.diplome
+                      ? AppTheme.statusGraduated
+                      : AppTheme.secondaryCyan,
+                  backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
+                ),
+              ),
+              if (student.latestRecord != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _miniChip(
+                      'Moy: ${student.latestAverage!.toStringAsFixed(2)}/20',
+                      student.latestAverage! >= 10
+                          ? AppTheme.statusActive
+                          : AppTheme.statusError,
+                    ),
+                    if (student.latestRank != null)
+                      _miniChip(
+                        'Rang: ${student.latestRank}/${student.latestTotalStudents ?? "?"}',
+                        const Color(0xFFD97706),
+                      ),
+                    _miniChip(
+                      student.latestClassification,
+                      AppTheme.accentIndigo,
+                    ),
+                    _miniChip(
+                      student.latestAnnualResult.label,
+                      student.latestAnnualResult == AnnualResult.admis
+                          ? AppTheme.statusActive
+                          : AppTheme.statusError,
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniChip(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
         ),
       ),
     );

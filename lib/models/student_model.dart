@@ -243,8 +243,49 @@ class Student {
 
   String get nomComplet => '$prenom $nom';
 
-  double? get latestAverage =>
-      historique.isEmpty ? null : historique.last.average;
+  AcademicYearRecord? get latestRecord =>
+      historique.isEmpty ? null : historique.last;
+
+  double? get latestAverage => latestRecord?.average;
+  int? get latestRank => latestRecord?.rank;
+  int? get latestTotalStudents => latestRecord?.totalStudents;
+  AnnualResult get latestAnnualResult =>
+      latestRecord?.annualResult ?? AnnualResult.en_attente;
+
+  String get latestClassification {
+    if (latestRecord != null && latestRecord!.mention.isNotEmpty) {
+      return latestRecord!.mention;
+    }
+    final avg = latestAverage;
+    if (avg == null) return 'En attente';
+    if (avg >= 16) return 'Très Bien';
+    if (avg >= 14) return 'Bien';
+    if (avg >= 12) return 'Assez Bien';
+    if (avg >= 10) return 'Passable';
+    return 'Insuffisant';
+  }
+
+  int get remainingYears {
+    if (statut == StudentStatus.diplome) return 0;
+    return (programDurationYears - currentYear)
+        .clamp(0, programDurationYears);
+  }
+
+  String get remainingYearsLabel {
+    if (statut == StudentStatus.diplome) {
+      return 'Parcours terminé (Diplômé)';
+    }
+    if (remainingYears == 0) {
+      return 'Dernière année en cours';
+    }
+    return 'Reste $remainingYears an${remainingYears > 1 ? 's' : ''}';
+  }
+
+  double get progressRatio {
+    if (statut == StudentStatus.diplome) return 1.0;
+    if (programDurationYears <= 0) return 0.0;
+    return (currentYear / programDurationYears).clamp(0.0, 1.0);
+  }
 
   Student copyWith({
     String? id,

@@ -510,6 +510,119 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Carte Avancement, Moyenne, Classement, Résultat & Classification
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.trending_up_rounded,
+                            size: 20, color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Avancement & Résultats',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppTheme.secondaryCyan.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Année ${student.currentYear} / ${student.programDurationYears}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.secondaryCyan,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: student.progressRatio,
+                    minHeight: 8,
+                    color: student.statut == StudentStatus.diplome
+                        ? AppTheme.statusGraduated
+                        : AppTheme.secondaryCyan,
+                    backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Progression du cursus : ${(student.progressRatio * 100).round()}% • ${student.remainingYearsLabel}',
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                const Divider(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _metricTile(
+                        'Moyenne',
+                        student.latestAverage != null
+                            ? '${student.latestAverage!.toStringAsFixed(2)}/20'
+                            : '--',
+                        AppTheme.statusActive,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _metricTile(
+                        'Classement',
+                        student.latestRank != null
+                            ? '${student.latestRank}/${student.latestTotalStudents ?? "?"}'
+                            : '--',
+                        const Color(0xFFD97706),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _metricTile(
+                        'Classification',
+                        student.latestClassification,
+                        AppTheme.accentIndigo,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _metricTile(
+                        'Résultat annuel',
+                        student.latestAnnualResult.label,
+                        student.latestAnnualResult == AnnualResult.admis
+                            ? AppTheme.statusActive
+                            : (student.latestAnnualResult ==
+                                    AnnualResult.redoublant
+                                ? AppTheme.statusError
+                                : AppTheme.statusSuspended),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // Analyse IA rapide
         Card(
           child: Padding(
@@ -969,6 +1082,37 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
             ...children,
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _metricTile(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
