@@ -153,10 +153,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Équipe de 5 personnes • Membre 1',
+                      'Équipe de 6 personnes • Responsable : Youssef',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withOpacity(0.55),
                       ),
                     ),
                   ],

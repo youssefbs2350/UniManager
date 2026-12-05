@@ -18,10 +18,10 @@ class StatusBadge extends StatelessWidget {
     IconData icon;
 
     switch (status) {
-      case StudentStatus.actif:
+      case StudentStatus.en_cours:
         bg = const Color(0xFFDCFCE7);
         fg = const Color(0xFF15803D);
-        icon = Icons.check_circle_rounded;
+        icon = Icons.play_circle_filled_rounded;
         break;
       case StudentStatus.suspendu:
         bg = const Color(0xFFFEF3C7);
@@ -78,6 +78,47 @@ class StatusBadge extends StatelessWidget {
             style: TextStyle(
               color: fg,
               fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StudentTypeBadge extends StatelessWidget {
+  final StudentType studentType;
+
+  const StudentTypeBadge({super.key, required this.studentType});
+
+  @override
+  Widget build(BuildContext context) {
+    final isAlt = studentType == StudentType.alternant;
+    final bg = isAlt ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9);
+    final fg = isAlt ? const Color(0xFF0369A1) : const Color(0xFF475569);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: fg.withOpacity(0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isAlt ? Icons.work_outline_rounded : Icons.menu_book_rounded,
+            size: 11,
+            color: fg,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            studentType.label,
+            style: TextStyle(
+              color: fg,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
           ),

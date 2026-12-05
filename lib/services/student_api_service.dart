@@ -18,9 +18,8 @@ class StudentApiService {
   factory StudentApiService() => _instance;
   StudentApiService._internal();
 
-  /// Récupère tous les étudiants depuis Spring Boot / MongoDB
-  Future<List<Student>> fetchStudents() async {
-    final uri = Uri.parse(ApiConfig.studentsEndpoint);
+  Future<List<Student>> fetchStudents({bool includeArchived = false}) async {
+    final uri = Uri.parse('${ApiConfig.studentsEndpoint}?includeArchived=$includeArchived');
     final response = await http.get(uri, headers: ApiConfig.headers).timeout(
       const Duration(seconds: 5),
     );
@@ -29,11 +28,10 @@ class StudentApiService {
       final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
       return data.map((item) => _fromSpringJson(item)).toList();
     } else {
-      throw Exception(_extractError(response.body, response.statusCode));
+      throw ApiBusinessException(_extractError(response.body, response.statusCode));
     }
   }
 
-  /// Crée un étudiant dans MongoDB via Spring Boot
   Future<Student> createStudent(Student student) async {
     final uri = Uri.parse(ApiConfig.studentsEndpoint);
     final response = await http
@@ -51,7 +49,6 @@ class StudentApiService {
     }
   }
 
-  /// Met à jour un étudiant existant
   Future<Student> updateStudent(Student student) async {
     final uri = Uri.parse('${ApiConfig.studentsEndpoint}/${student.id}');
     final response = await http
@@ -69,7 +66,6 @@ class StudentApiService {
     }
   }
 
-  /// Met à jour uniquement le statut administratif
   Future<Student> updateStatus(String id, StudentStatus newStatus) async {
     final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$id/status');
     final response = await http
@@ -87,7 +83,40 @@ class StudentApiService {
     }
   }
 
-  /// Supprime un dossier étudiant
+  Future<Student> toggleArchive(String id, bool archived) async {
+    final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$id/archive');
+    final response = await http
+        .patch(
+          uri,
+          headers: ApiConfig.headers,
+          body: jsonEncode({'archived': archived}),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    } else {
+      throw ApiBusinessException(_extractError(response.body, response.statusCode));
+    }
+  }
+
+  Future<Student> applyAnnualResult(String id, AcademicYearRecord record) async {
+    final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$id/academic-results');
+    final response = await http
+        .post(
+          uri,
+          headers: ApiConfig.headers,
+          body: jsonEncode(record.toMap()),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    } else {
+      throw ApiBusinessException(_extractError(response.body, response.statusCode));
+    }
+  }
+
   Future<void> deleteStudent(String id) async {
     final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$id');
     final response = await http
@@ -99,10 +128,36 @@ class StudentApiService {
     }
   }
 
+  Future<String> askAiChat(String question) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/ai/chat');
+    final response = await http
+        .post(
+          uri,
+          headers: ApiConfig.headers,
+          body: jsonEncode({'question': question}),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      return decoded['answer'] ?? '';
+    } else {
+      throw ApiBusinessException(_extractError(response.body, response.statusCode));
+    }
+  }
+
   Student _fromSpringJson(Map<String, dynamic> item) {
     return Student(
       id: item['id'] ?? '',
       matricule: item['matricule'] ?? '',
+      studentType: StudentType.values.firstWhere(
+        (t) => t.name == item['studentType'],
+        orElse: () => StudentType.initial,
+      ),
+      matriculeHistory: (item['matriculeHistory'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
       nom: item['nom'] ?? '',
       prenom: item['prenom'] ?? '',
       dateNaissance: DateTime.parse(item['dateNaissance']),
@@ -111,35 +166,23 @@ class StudentApiService {
       filiere: item['filiere'] ?? '',
       niveau: item['niveau'] ?? '',
       classe: item['classe'] ?? '',
+      currentYear: item['currentYear'] ?? 1,
+      programDurationYears: item['programDurationYears'] ?? 3,
       statut: StudentStatus.values.firstWhere(
         (s) => s.name == item['statut'],
-        orElse: () => StudentStatus.actif,
+        orElse: () => StudentStatus.en_cours,
       ),
+      isArchived: item['archived'] ?? false,
+      avatarFileId: item['avatarFileId'],
       avatarUrl: item['avatarUrl'],
       genre: item['genre'] ?? 'M',
       adresse: item['adresse'] ?? 'Campus Universitaire',
       documents: (item['documents'] as List<dynamic>?)
-              ?.map((d) => StudentDocument(
-                    id: d['id'] ?? '',
-                    title: d['title'] ?? '',
-                    category: d['category'] ?? '',
-                    fileName: d['fileName'] ?? '',
-                    uploadDate: d['uploadDate'] != null
-                        ? DateTime.parse(d['uploadDate'])
-                        : DateTime.now(),
-                    isVerified: d['verified'] ?? true,
-                  ))
+              ?.map((d) => StudentDocument.fromMap(d))
               .toList() ??
           [],
       historique: (item['historique'] as List<dynamic>?)
-              ?.map((h) => AcademicYearRecord(
-                    academicYear: h['academicYear'] ?? '',
-                    level: h['level'] ?? '',
-                    className: h['className'] ?? '',
-                    average: (h['average'] as num).toDouble(),
-                    mention: h['mention'] ?? '',
-                    decision: h['decision'] ?? '',
-                  ))
+              ?.map((h) => AcademicYearRecord.fromMap(h))
               .toList() ??
           [],
       dateCreation: item['dateCreation'] != null
@@ -151,7 +194,9 @@ class StudentApiService {
   Map<String, dynamic> _toSpringJson(Student s) {
     return {
       'id': s.id,
-      'matricule': s.matricule,
+      'matricule': s.matricule.isEmpty ? null : s.matricule,
+      'studentType': s.studentType.name,
+      'matriculeHistory': s.matriculeHistory,
       'nom': s.nom,
       'prenom': s.prenom,
       'dateNaissance': s.dateNaissance.toIso8601String().split('T')[0],
@@ -160,30 +205,16 @@ class StudentApiService {
       'filiere': s.filiere,
       'niveau': s.niveau,
       'classe': s.classe,
+      'currentYear': s.currentYear,
+      'programDurationYears': s.programDurationYears,
       'statut': s.statut.name,
+      'archived': s.isArchived,
+      'avatarFileId': s.avatarFileId,
       'avatarUrl': s.avatarUrl,
       'genre': s.genre,
       'adresse': s.adresse,
-      'documents': s.documents
-          .map((d) => {
-                'id': d.id,
-                'title': d.title,
-                'category': d.category,
-                'fileName': d.fileName,
-                'uploadDate': d.uploadDate.toUtc().toIso8601String(),
-                'verified': d.isVerified,
-              })
-          .toList(),
-      'historique': s.historique
-          .map((h) => {
-                'academicYear': h.academicYear,
-                'level': h.level,
-                'className': h.className,
-                'average': h.average,
-                'mention': h.mention,
-                'decision': h.decision,
-              })
-          .toList(),
+      'documents': s.documents.map((d) => d.toMap()).toList(),
+      'historique': s.historique.map((h) => h.toMap()).toList(),
     };
   }
 

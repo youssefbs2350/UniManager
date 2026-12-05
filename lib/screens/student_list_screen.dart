@@ -16,10 +16,13 @@ class StudentListScreen extends StatefulWidget {
 
 class _StudentListScreenState extends State<StudentListScreen> {
   final StudentRepository _repo = StudentRepository();
+  final ThemeController _themeController = ThemeController();
   final TextEditingController _searchController = TextEditingController();
 
   StudentStatus? _selectedStatusFilter;
+  StudentType? _selectedTypeFilter;
   String? _selectedFiliereFilter;
+  bool _showArchived = false;
   String _currentSort = 'name_asc';
 
   @override
@@ -65,10 +68,12 @@ class _StudentListScreenState extends State<StudentListScreen> {
         label,
         style: TextStyle(
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          color: isSelected ? AppTheme.primaryBlue : Colors.black87,
+          color: isSelected ? Theme.of(context).colorScheme.primary : null,
         ),
       ),
-      trailing: isSelected ? const Icon(Icons.check, color: AppTheme.primaryBlue) : null,
+      trailing: isSelected
+          ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
+          : null,
       onTap: () {
         setState(() => _currentSort = sortKey);
         Navigator.pop(context);
@@ -97,7 +102,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Toutes les filières'),
-                trailing: _selectedFiliereFilter == null ? const Icon(Icons.check, color: AppTheme.primaryBlue) : null,
+                trailing: _selectedFiliereFilter == null
+                    ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
+                    : null,
                 onTap: () {
                   setState(() => _selectedFiliereFilter = null);
                   Navigator.pop(ctx);
@@ -108,7 +115,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(filiere),
-                  trailing: isSelected ? const Icon(Icons.check, color: AppTheme.primaryBlue) : null,
+                  trailing: isSelected
+                      ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
+                      : null,
                   onTap: () {
                     setState(() => _selectedFiliereFilter = filiere);
                     Navigator.pop(ctx);
@@ -124,20 +133,42 @@ class _StudentListScreenState extends State<StudentListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final subtitleColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
     return AnimatedBuilder(
       animation: _repo,
       builder: (context, _) {
         final filteredStudents = _repo.filterStudents(
           query: _searchController.text,
           statusFilter: _selectedStatusFilter,
+          typeFilter: _selectedTypeFilter,
           filiereFilter: _selectedFiliereFilter,
+          showArchived: _showArchived,
           sortBy: _currentSort,
         );
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Gestion des Étudiants'),
+            title: Text(_showArchived ? 'Archives Étudiants' : 'Gestion des Étudiants'),
             actions: [
+              IconButton(
+                icon: Icon(
+                  _themeController.isDarkMode
+                      ? Icons.light_mode_rounded
+                      : Icons.dark_mode_rounded,
+                ),
+                tooltip: _themeController.isDarkMode ? 'Mode Jour' : 'Mode Nuit',
+                onPressed: () => _themeController.toggleTheme(),
+              ),
+              IconButton(
+                icon: Icon(
+                  _showArchived ? Icons.inventory_2 : Icons.inventory_2_outlined,
+                  color: _showArchived ? AppTheme.statusSuspended : null,
+                ),
+                tooltip: _showArchived ? 'Voir dossiers actifs' : 'Voir les archives',
+                onPressed: () => setState(() => _showArchived = !_showArchived),
+              ),
               IconButton(
                 icon: const Icon(Icons.sort_rounded),
                 tooltip: 'Trier',
@@ -146,7 +177,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
               IconButton(
                 icon: Icon(
                   Icons.filter_alt_outlined,
-                  color: _selectedFiliereFilter != null ? AppTheme.primaryBlue : null,
+                  color: _selectedFiliereFilter != null
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
                 ),
                 tooltip: 'Filtrer par filière',
                 onPressed: _showFiliereFilterDialog,
@@ -156,7 +189,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
           floatingActionButton: FloatingActionButton.extended(
             backgroundColor: AppTheme.primaryBlue,
             icon: const Icon(Icons.person_add, color: Colors.white),
-            label: const Text('Nouvel étudiant', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            label: const Text(
+              'Nouvel étudiant',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
             onPressed: () {
               Navigator.push(
                 context,
@@ -166,7 +202,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
           ),
           body: RefreshIndicator(
             onRefresh: () async {
-              await _repo.syncWithBackend();
+              await _repo.syncWithBackend(includeArchived: _showArchived);
               if (mounted) setState(() {});
             },
             child: CustomScrollView(
@@ -182,18 +218,19 @@ class _StudentListScreenState extends State<StudentListScreen> {
                             title: 'Effectif Total',
                             value: '${_repo.totalCount}',
                             icon: Icons.people_alt_outlined,
-                            color: AppTheme.primaryBlue,
+                            color: isDark ? AppTheme.secondaryCyan : AppTheme.primaryBlue,
                             onTap: () => setState(() => _selectedStatusFilter = null),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: StatCard(
-                            title: 'Inscrits Actifs',
-                            value: '${_repo.activeCount}',
-                            icon: Icons.check_circle_outline,
+                            title: 'En cours',
+                            value: '${_repo.inProgressCount}',
+                            icon: Icons.play_circle_outline,
                             color: AppTheme.statusActive,
-                            onTap: () => setState(() => _selectedStatusFilter = StudentStatus.actif),
+                            onTap: () => setState(
+                                () => _selectedStatusFilter = StudentStatus.en_cours),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -203,7 +240,8 @@ class _StudentListScreenState extends State<StudentListScreen> {
                             value: '${_repo.graduatedCount}',
                             icon: Icons.school_outlined,
                             color: AppTheme.statusGraduated,
-                            onTap: () => setState(() => _selectedStatusFilter = StudentStatus.diplome),
+                            onTap: () => setState(
+                                () => _selectedStatusFilter = StudentStatus.diplome),
                           ),
                         ),
                       ],
@@ -220,7 +258,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         hintText: 'Rechercher par nom, matricule, classe...',
-                        prefixIcon: const Icon(Icons.search, color: Color(0xFF64748B)),
+                        prefixIcon: Icon(Icons.search, color: subtitleColor),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear, size: 20),
@@ -235,7 +273,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                   ),
                 ),
 
-                // 3. Puces de filtrage rapide du statut
+                // 3. Puces de filtrage rapide (Statut & Type)
                 SliverToBoxAdapter(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -244,42 +282,63 @@ class _StudentListScreenState extends State<StudentListScreen> {
                       children: [
                         FilterChip(
                           label: const Text('Tous'),
-                          selected: _selectedStatusFilter == null,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = null),
-                          selectedColor: AppTheme.primaryBlue.withOpacity(0.15),
-                          checkmarkColor: AppTheme.primaryBlue,
+                          selected: _selectedStatusFilter == null &&
+                              _selectedTypeFilter == null,
+                          onSelected: (_) => setState(() {
+                            _selectedStatusFilter = null;
+                            _selectedTypeFilter = null;
+                          }),
                         ),
                         const SizedBox(width: 8),
                         FilterChip(
-                          label: const Text('Actifs'),
-                          selected: _selectedStatusFilter == StudentStatus.actif,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = StudentStatus.actif),
-                          selectedColor: AppTheme.statusActive.withOpacity(0.15),
+                          label: const Text('En cours'),
+                          selected: _selectedStatusFilter == StudentStatus.en_cours,
+                          onSelected: (_) => setState(() => _selectedStatusFilter =
+                              _selectedStatusFilter == StudentStatus.en_cours
+                                  ? null
+                                  : StudentStatus.en_cours),
+                          selectedColor: AppTheme.statusActive.withOpacity(0.18),
                           checkmarkColor: AppTheme.statusActive,
                         ),
                         const SizedBox(width: 8),
                         FilterChip(
                           label: const Text('Suspendus'),
                           selected: _selectedStatusFilter == StudentStatus.suspendu,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = StudentStatus.suspendu),
-                          selectedColor: AppTheme.statusSuspended.withOpacity(0.15),
+                          onSelected: (_) => setState(() => _selectedStatusFilter =
+                              _selectedStatusFilter == StudentStatus.suspendu
+                                  ? null
+                                  : StudentStatus.suspendu),
+                          selectedColor: AppTheme.statusSuspended.withOpacity(0.18),
                           checkmarkColor: AppTheme.statusSuspended,
                         ),
                         const SizedBox(width: 8),
                         FilterChip(
                           label: const Text('Diplômés'),
                           selected: _selectedStatusFilter == StudentStatus.diplome,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = StudentStatus.diplome),
-                          selectedColor: AppTheme.statusGraduated.withOpacity(0.15),
+                          onSelected: (_) => setState(() => _selectedStatusFilter =
+                              _selectedStatusFilter == StudentStatus.diplome
+                                  ? null
+                                  : StudentStatus.diplome),
+                          selectedColor: AppTheme.statusGraduated.withOpacity(0.18),
                           checkmarkColor: AppTheme.statusGraduated,
+                        ),
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          label: const Text('Alternants'),
+                          selected: _selectedTypeFilter == StudentType.alternant,
+                          onSelected: (_) => setState(() => _selectedTypeFilter =
+                              _selectedTypeFilter == StudentType.alternant
+                                  ? null
+                                  : StudentType.alternant),
+                          selectedColor: AppTheme.secondaryCyan.withOpacity(0.18),
+                          checkmarkColor: AppTheme.secondaryCyan,
                         ),
                         if (_selectedFiliereFilter != null) ...[
                           const SizedBox(width: 8),
                           InputChip(
                             label: Text(_selectedFiliereFilter!),
-                            onDeleted: () => setState(() => _selectedFiliereFilter = null),
-                            deleteIconColor: AppTheme.primaryBlue,
-                            backgroundColor: AppTheme.primaryBlue.withOpacity(0.1),
+                            onDeleted: () =>
+                                setState(() => _selectedFiliereFilter = null),
                           ),
                         ],
                       ],
@@ -293,10 +352,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                     child: Text(
                       '${filteredStudents.length} étudiant${filteredStudents.length > 1 ? 's' : ''} trouvé${filteredStudents.length > 1 ? 's' : ''}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF64748B),
+                        color: subtitleColor,
                       ),
                     ),
                   ),
@@ -310,20 +369,20 @@ class _StudentListScreenState extends State<StudentListScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.search_off_rounded, size: 64, color: Colors.grey.shade400),
+                              Icon(Icons.search_off_rounded,
+                                  size: 64, color: subtitleColor),
                               const SizedBox(height: 16),
                               const Text(
                                 'Aucun étudiant ne correspond aux critères',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF475569),
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              const Text(
+                              Text(
                                 'Modifiez vos filtres ou effectuez une autre recherche.',
-                                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                                style: TextStyle(color: subtitleColor, fontSize: 13),
                               ),
                               const SizedBox(height: 16),
                               OutlinedButton(
@@ -331,7 +390,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                   setState(() {
                                     _searchController.clear();
                                     _selectedStatusFilter = null;
+                                    _selectedTypeFilter = null;
                                     _selectedFiliereFilter = null;
+                                    _showArchived = false;
                                   });
                                 },
                                 child: const Text('Réinitialiser les filtres'),
@@ -346,7 +407,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
                               final student = filteredStudents[index];
-                              return _buildStudentCard(student);
+                              return _buildStudentCard(student, isDark, subtitleColor);
                             },
                             childCount: filteredStudents.length,
                           ),
@@ -360,7 +421,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
     );
   }
 
-  Widget _buildStudentCard(Student student) {
+  Widget _buildStudentCard(Student student, bool isDark, Color subtitleColor) {
+    final badgeBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+    final badgeText = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
@@ -383,11 +447,11 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 children: [
                   CircleAvatar(
                     radius: 26,
-                    backgroundColor: AppTheme.primaryBlue.withOpacity(0.1),
+                    backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
                     child: Text(
                       '${student.prenom[0]}${student.nom[0]}',
-                      style: const TextStyle(
-                        color: AppTheme.primaryBlue,
+                      style: TextStyle(
+                        color: isDark ? AppTheme.secondaryCyan : AppTheme.primaryBlue,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -407,7 +471,6 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -416,25 +479,29 @@ class _StudentListScreenState extends State<StudentListScreen> {
                             StatusBadge(status: student.statut, isCompact: true),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        Row(
+                        const SizedBox(height: 5),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: badgeBg,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 student.matricule,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF475569),
+                                  color: badgeText,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            StudentTypeBadge(studentType: student.studentType),
                             Text(
                               student.classe,
                               style: const TextStyle(
@@ -451,23 +518,43 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              const Divider(height: 1, color: AppTheme.cardBorder),
+              Divider(
+                height: 1,
+                color: isDark ? AppTheme.cardBorderDark : AppTheme.cardBorder,
+              ),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
-                      '${student.filiere} • ${student.niveau}',
-                      style: const TextStyle(
+                      '${student.filiere} • Année ${student.currentYear}/${student.programDurationYears}',
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF64748B),
+                        color: subtitleColor,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
+                  if (student.latestAverage != null)
+                    Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppTheme.statusActive.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${student.latestAverage!.toStringAsFixed(2)}/20',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.statusActive,
+                        ),
+                      ),
+                    ),
+                  Icon(Icons.arrow_forward_ios, size: 14, color: subtitleColor),
                 ],
               ),
             ],

@@ -1,7 +1,7 @@
 package com.unimanager.backend.model;
 
 public enum StudentStatus {
-    actif,
+    en_cours,
     suspendu,
     diplome
 }

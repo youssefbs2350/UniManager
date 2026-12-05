@@ -4,7 +4,6 @@ import 'api_config.dart';
 import 'student_api_service.dart';
 
 class StudentRepository extends ChangeNotifier {
-  // Singleton pattern pour un accès centralisé
   static final StudentRepository _instance = StudentRepository._internal();
   factory StudentRepository() => _instance;
 
@@ -12,15 +11,14 @@ class StudentRepository extends ChangeNotifier {
 
   StudentRepository._internal() {
     _initSeedData();
-    if (ApiConfig.useOnlineBackend) {
+    if (ApiConfig.isOnline) {
       syncWithBackend();
     }
   }
 
-  /// Synchronisation avec le backend Spring Boot + MongoDB local
-  Future<void> syncWithBackend() async {
+  Future<void> syncWithBackend({bool includeArchived = false}) async {
     try {
-      final remoteStudents = await _api.fetchStudents();
+      final remoteStudents = await _api.fetchStudents(includeArchived: includeArchived);
       _students.clear();
       _students.addAll(remoteStudents);
       notifyListeners();
@@ -32,28 +30,42 @@ class StudentRepository extends ChangeNotifier {
   final List<Student> _students = [];
 
   List<Student> get students => List.unmodifiable(_students);
+  List<Student> get activeDirectoryStudents =>
+      _students.where((s) => !s.isArchived).toList();
 
-  // Statistiques en direct
-  int get totalCount => _students.length;
-  int get activeCount => _students.where((s) => s.statut == StudentStatus.actif).length;
-  int get suspendedCount => _students.where((s) => s.statut == StudentStatus.suspendu).length;
-  int get graduatedCount => _students.where((s) => s.statut == StudentStatus.diplome).length;
+  // Statistiques en direct (hors archivés)
+  int get totalCount => activeDirectoryStudents.length;
+  int get inProgressCount =>
+      activeDirectoryStudents.where((s) => s.statut == StudentStatus.en_cours).length;
+  int get suspendedCount =>
+      activeDirectoryStudents.where((s) => s.statut == StudentStatus.suspendu).length;
+  int get graduatedCount =>
+      activeDirectoryStudents.where((s) => s.statut == StudentStatus.diplome).length;
+  int get alternantCount =>
+      activeDirectoryStudents.where((s) => s.studentType == StudentType.alternant).length;
 
   List<String> get availableFilieres => [
-    'Génie Logiciel',
-    'Intelligence Artificielle & Data',
-    'Systèmes & Réseaux Informatiques',
-    'Cybersécurité',
-    'Management des SI',
-  ];
+        'Génie Logiciel',
+        'Intelligence Artificielle & Data',
+        'Systèmes & Réseaux Informatiques',
+        'Cybersécurité',
+        'Management des SI',
+      ];
 
   List<String> get availableNiveaux => [
-    'Licence 1 (L1)',
-    'Licence 2 (L2)',
-    'Licence 3 (L3)',
-    'Master 1 (M1)',
-    'Master 2 (M2)',
-  ];
+        'Licence 1 (L1)',
+        'Licence 2 (L2)',
+        'Licence 3 (L3)',
+        'Mastère 1 (M1)',
+        'Mastère 2 (M2)',
+      ];
+
+  int getDurationForNiveau(String niveau) {
+    if (niveau.contains('Mastère') || niveau.contains('Master')) {
+      return 2;
+    }
+    return 3;
+  }
 
   List<String> getClassesForFiliere(String filiere) {
     switch (filiere) {
@@ -74,48 +86,61 @@ class StudentRepository extends ChangeNotifier {
 
   // --- Règles de gestion & Validations ---
 
-  /// Règle : Le matricule étudiant doit être unique
   bool isMatriculeUnique(String matricule, {String? excludeStudentId}) {
     final clean = matricule.trim().toUpperCase();
-    return !_students.any((s) => s.id != excludeStudentId && s.matricule.toUpperCase() == clean);
+    return !_students.any(
+        (s) => s.id != excludeStudentId && s.matricule.toUpperCase() == clean);
   }
 
-  /// Règle : Une adresse email ne peut pas être associée à deux comptes actifs
-  bool isEmailAvailable(String email, {String? excludeStudentId, StudentStatus status = StudentStatus.actif}) {
-    if (status != StudentStatus.actif) return true;
+  bool isEmailAvailable(String email,
+      {String? excludeStudentId, StudentStatus status = StudentStatus.en_cours}) {
+    if (status == StudentStatus.suspendu) return true;
     final clean = email.trim().toLowerCase();
     return !_students.any((s) =>
         s.id != excludeStudentId &&
-        s.statut == StudentStatus.actif &&
+        s.statut != StudentStatus.suspendu &&
         s.email.toLowerCase() == clean);
   }
 
-  /// Générateur de prochain matricule
-  String generateNextMatricule() {
+  /// Génère un matricule structuré TYPE-ANNÉE-NUMÉRO (ex: ALTERNANT-2026-0001)
+  String generateNextMatricule(StudentType type) {
     final year = DateTime.now().year;
-    final count = _students.length + 1;
-    final seq = count.toString().padLeft(3, '0');
-    return 'ETU-$year-$seq';
+    int seq = _students.length + 1;
+    String candidate;
+    do {
+      candidate = '${type.matriculePrefix}-$year-${seq.toString().padLeft(4, '0')}';
+      seq++;
+    } while (!isMatriculeUnique(candidate));
+    return candidate;
   }
 
   // --- CRUD Opérations ---
 
   Future<void> addStudent(Student student) async {
-    // Vérification des règles de gestion
-    if (!isMatriculeUnique(student.matricule)) {
-      throw Exception('Le matricule ${student.matricule} est déjà attribué à un autre étudiant.');
+    if (student.statut == StudentStatus.diplome) {
+      throw Exception(
+          'Le statut "Diplômé" est calculé automatiquement et ne peut pas être saisi manuellement.');
+    }
+
+    final generatedMatricule = student.matricule.trim().isEmpty
+        ? generateNextMatricule(student.studentType)
+        : student.matricule.trim().toUpperCase();
+
+    if (!isMatriculeUnique(generatedMatricule)) {
+      throw Exception('Le matricule $generatedMatricule est déjà attribué.');
     }
     if (!isEmailAvailable(student.email, status: student.statut)) {
-      throw Exception('L\'adresse email ${student.email} est déjà active sur un autre compte.');
+      throw Exception(
+          'L\'adresse email ${student.email} est déjà active sur un autre compte.');
     }
     if (student.classe.trim().isEmpty) {
       throw Exception('Un étudiant doit obligatoirement être rattaché à une classe.');
     }
 
-    var created = student;
-    if (ApiConfig.useOnlineBackend) {
+    var created = student.copyWith(matricule: generatedMatricule);
+    if (ApiConfig.isOnline) {
       try {
-        created = await _api.createStudent(student);
+        created = await _api.createStudent(created);
       } on ApiBusinessException {
         rethrow;
       } catch (e) {
@@ -131,17 +156,31 @@ class StudentRepository extends ChangeNotifier {
     final index = _students.indexWhere((s) => s.id == student.id);
     if (index == -1) throw Exception('Étudiant introuvable.');
 
-    if (!isMatriculeUnique(student.matricule, excludeStudentId: student.id)) {
-      throw Exception('Le matricule ${student.matricule} existe déjà.');
+    final existing = _students[index];
+    if (student.statut == StudentStatus.diplome &&
+        existing.statut != StudentStatus.diplome) {
+      throw Exception(
+          'Le statut "Diplômé" est calculé automatiquement à partir des résultats annuels.');
     }
-    if (!isEmailAvailable(student.email, excludeStudentId: student.id, status: student.statut)) {
+    if (!isEmailAvailable(student.email,
+        excludeStudentId: student.id, status: student.statut)) {
       throw Exception('Cette adresse email est déjà utilisée par un compte actif.');
     }
 
-    var updated = student;
-    if (ApiConfig.useOnlineBackend) {
+    // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien conservé dans l'historique
+    var toSave = student;
+    if (student.studentType != existing.studentType) {
+      final history = List<String>.from(existing.matriculeHistory)
+        ..add(existing.matricule);
+      toSave = student.copyWith(
+        matricule: generateNextMatricule(student.studentType),
+        matriculeHistory: history,
+      );
+    }
+
+    if (ApiConfig.isOnline) {
       try {
-        updated = await _api.updateStudent(student);
+        toSave = await _api.updateStudent(toSave);
       } on ApiBusinessException {
         rethrow;
       } catch (e) {
@@ -149,24 +188,36 @@ class StudentRepository extends ChangeNotifier {
       }
     }
 
-    _students[index] = updated;
+    _students[index] = toSave;
     notifyListeners();
   }
 
+  /// Seul "En cours" ou "Suspendu" peut être saisi manuellement.
   Future<void> updateStatus(String id, StudentStatus newStatus) async {
+    if (newStatus == StudentStatus.diplome) {
+      throw Exception('Le statut "Diplômé" ne peut pas être saisi manuellement.');
+    }
+
     final index = _students.indexWhere((s) => s.id == id);
     if (index == -1) return;
 
     final current = _students[index];
-    if (newStatus == StudentStatus.actif) {
-      if (!isEmailAvailable(current.email, excludeStudentId: current.id, status: newStatus)) {
-        throw Exception('Impossible de réactiver : email déjà lié à un autre compte actif.');
+    if (newStatus == StudentStatus.en_cours) {
+      if (!isEmailAvailable(current.email,
+          excludeStudentId: current.id, status: newStatus)) {
+        throw Exception(
+            'Impossible de réactiver : email déjà lié à un autre compte actif.');
       }
     }
 
-    if (ApiConfig.useOnlineBackend) {
+    Student updated = current.copyWith(statut: newStatus);
+    if (newStatus == StudentStatus.en_cours) {
+      updated = _recalculateAcademicProgression(updated);
+    }
+
+    if (ApiConfig.isOnline) {
       try {
-        await _api.updateStatus(id, newStatus);
+        updated = await _api.updateStatus(id, newStatus);
       } on ApiBusinessException {
         rethrow;
       } catch (e) {
@@ -174,12 +225,83 @@ class StudentRepository extends ChangeNotifier {
       }
     }
 
-    _students[index] = current.copyWith(statut: newStatus);
+    _students[index] = updated;
+    notifyListeners();
+  }
+
+  /// Calcul automatique du statut et de l'année à partir du relevé annuel (Module 4)
+  Future<void> applyAnnualResult(String id, AcademicYearRecord record) async {
+    final index = _students.indexWhere((s) => s.id == id);
+    if (index == -1) return;
+
+    final current = _students[index];
+    final history = List<AcademicYearRecord>.from(current.historique)
+      ..removeWhere((r) => r.academicYear == record.academicYear)
+      ..add(record)
+      ..sort((a, b) => a.academicYear.compareTo(b.academicYear));
+
+    var updated = _recalculateAcademicProgression(
+        current.copyWith(historique: history));
+
+    if (ApiConfig.isOnline) {
+      try {
+        updated = await _api.applyAnnualResult(id, record);
+      } on ApiBusinessException {
+        rethrow;
+      } catch (e) {
+        debugPrint('Calcul résultat local (API indisponible) : $e');
+      }
+    }
+
+    _students[index] = updated;
+    notifyListeners();
+  }
+
+  Student _recalculateAcademicProgression(Student student) {
+    final bool isSuspended = student.statut == StudentStatus.suspendu;
+    int year = 1;
+    StudentStatus computedStatus = StudentStatus.en_cours;
+
+    for (final rec in student.historique) {
+      if (rec.annualResult == AnnualResult.admis) {
+        if (year >= student.programDurationYears) {
+          computedStatus = StudentStatus.diplome;
+        } else {
+          year++;
+          computedStatus = StudentStatus.en_cours;
+        }
+      } else if (rec.annualResult == AnnualResult.redoublant) {
+        computedStatus = StudentStatus.en_cours;
+      }
+    }
+
+    return student.copyWith(
+      currentYear: year,
+      statut: isSuspended ? StudentStatus.suspendu : computedStatus,
+    );
+  }
+
+  Future<void> toggleArchive(String id, bool archived) async {
+    final index = _students.indexWhere((s) => s.id == id);
+    if (index == -1) return;
+
+    var updated = _students[index].copyWith(isArchived: archived);
+    if (ApiConfig.isOnline) {
+      try {
+        updated = await _api.toggleArchive(id, archived);
+      } on ApiBusinessException {
+        rethrow;
+      } catch (e) {
+        debugPrint('Archivage local (API indisponible) : $e');
+      }
+    }
+
+    _students[index] = updated;
     notifyListeners();
   }
 
   Future<void> deleteStudent(String id) async {
-    if (ApiConfig.useOnlineBackend) {
+    if (ApiConfig.isOnline) {
       try {
         await _api.deleteStudent(id);
       } on ApiBusinessException {
@@ -206,13 +328,13 @@ class StudentRepository extends ChangeNotifier {
   List<Student> filterStudents({
     String query = '',
     StudentStatus? statusFilter,
+    StudentType? typeFilter,
     String? filiereFilter,
-    String? classeFilter,
-    String sortBy = 'name_asc', // 'name_asc', 'name_desc', 'matricule', 'date'
+    bool showArchived = false,
+    String sortBy = 'name_asc',
   }) {
-    var result = List<Student>.from(_students);
+    var result = _students.where((s) => s.isArchived == showArchived).toList();
 
-    // Recherche par texte
     if (query.trim().isNotEmpty) {
       final q = query.toLowerCase().trim();
       result = result.where((s) {
@@ -224,22 +346,20 @@ class StudentRepository extends ChangeNotifier {
       }).toList();
     }
 
-    // Filtre statut
     if (statusFilter != null) {
       result = result.where((s) => s.statut == statusFilter).toList();
     }
 
-    // Filtre filière
-    if (filiereFilter != null && filiereFilter.isNotEmpty && filiereFilter != 'Toutes') {
+    if (typeFilter != null) {
+      result = result.where((s) => s.studentType == typeFilter).toList();
+    }
+
+    if (filiereFilter != null &&
+        filiereFilter.isNotEmpty &&
+        filiereFilter != 'Toutes') {
       result = result.where((s) => s.filiere == filiereFilter).toList();
     }
 
-    // Filtre classe
-    if (classeFilter != null && classeFilter.isNotEmpty && classeFilter != 'Toutes') {
-      result = result.where((s) => s.classe == classeFilter).toList();
-    }
-
-    // Tri
     switch (sortBy) {
       case 'name_asc':
         result.sort((a, b) => a.nom.compareTo(b.nom));
@@ -258,12 +378,12 @@ class StudentRepository extends ChangeNotifier {
     return result;
   }
 
-  // --- Initialisation des données de test pour la soutenance ---
   void _initSeedData() {
     _students.addAll([
       Student(
         id: 'std_01',
-        matricule: 'ETU-2026-001',
+        studentType: StudentType.alternant,
+        matricule: 'ALTERNANT-2026-0001',
         nom: 'Benali',
         prenom: 'Yasmine',
         dateNaissance: DateTime(2003, 4, 15),
@@ -272,7 +392,9 @@ class StudentRepository extends ChangeNotifier {
         filiere: 'Génie Logiciel',
         niveau: 'Licence 3 (L3)',
         classe: 'L3-GL-A',
-        statut: StudentStatus.actif,
+        currentYear: 3,
+        programDurationYears: 3,
+        statut: StudentStatus.en_cours,
         genre: 'F',
         adresse: 'Résidence Universitaire Al-Amal, Bâtiment C',
         documents: [
@@ -286,52 +408,65 @@ class StudentRepository extends ChangeNotifier {
           ),
           StudentDocument(
             id: 'doc_2',
-            title: 'Attestation du Baccalauréat Scientifique',
-            category: 'Baccalauréat',
-            fileName: 'bac_scientifique_2022.pdf',
+            title: 'Contrat d\'Alternance Entreprise',
+            category: 'Administratif',
+            fileName: 'contrat_alternance_2026.pdf',
             uploadDate: DateTime(2025, 9, 2),
-            isVerified: true,
-          ),
-          StudentDocument(
-            id: 'doc_3',
-            title: 'Certificat d\'Aptitude Médicale',
-            category: 'Médical',
-            fileName: 'certificat_medical_2025.pdf',
-            uploadDate: DateTime(2025, 9, 5),
             isVerified: true,
           ),
         ],
         historique: [
           AcademicYearRecord(
             academicYear: '2023-2024',
+            yearNumber: 1,
             level: 'Licence 1',
             className: 'L1-INFO-C',
             average: 15.65,
+            rank: 3,
+            totalStudents: 42,
+            annualResult: AnnualResult.admis,
             mention: 'Bien',
-            decision: 'Admis',
+            decision: 'Admis en 2ème année',
+            grades: [
+              SubjectGrade(subjectCode: 'ALG101', subjectName: 'Algorithmique & C', coefficient: 3, grade: 16.5),
+              SubjectGrade(subjectCode: 'WEB102', subjectName: 'Développement Web', coefficient: 2, grade: 15.0),
+              SubjectGrade(subjectCode: 'MAT103', subjectName: 'Analyse & Algèbre', coefficient: 2, grade: 15.0),
+            ],
           ),
           AcademicYearRecord(
             academicYear: '2024-2025',
+            yearNumber: 2,
             level: 'Licence 2',
             className: 'L2-INFO-A',
             average: 16.20,
+            rank: 1,
+            totalStudents: 38,
+            annualResult: AnnualResult.admis,
             mention: 'Très Bien',
-            decision: 'Admis (Major de promotion)',
+            decision: 'Admis en 3ème année (Major)',
+            grades: [
+              SubjectGrade(subjectCode: 'POO201', subjectName: 'Java Orienté Objet', coefficient: 3, grade: 17.0),
+              SubjectGrade(subjectCode: 'BDD202', subjectName: 'Bases de Données', coefficient: 3, grade: 16.0),
+              SubjectGrade(subjectCode: 'RES203', subjectName: 'Réseaux TCP/IP', coefficient: 2, grade: 15.3),
+            ],
           ),
         ],
       ),
       Student(
         id: 'std_02',
-        matricule: 'ETU-2026-002',
+        studentType: StudentType.initial,
+        matricule: 'INITIAL-2026-0002',
         nom: 'El Amrani',
         prenom: 'Karim',
         dateNaissance: DateTime(2002, 11, 20),
         email: 'karim.elamrani@unimanager.edu',
         telephone: '+212 6 98 76 54 32',
         filiere: 'Intelligence Artificielle & Data',
-        niveau: 'Master 1 (M1)',
+        niveau: 'Mastère 1 (M1)',
         classe: 'M1-DS',
-        statut: StudentStatus.actif,
+        currentYear: 1,
+        programDurationYears: 2,
+        statut: StudentStatus.en_cours,
         genre: 'M',
         adresse: '12 Avenue des Nations Unies, Quartier Agdal',
         documents: [
@@ -343,29 +478,30 @@ class StudentRepository extends ChangeNotifier {
             uploadDate: DateTime(2025, 9, 10),
             isVerified: true,
           ),
-          StudentDocument(
-            id: 'doc_5',
-            title: 'Relevé des Notes S1-S6',
-            category: 'Attestation',
-            fileName: 'releves_s1_s6.pdf',
-            uploadDate: DateTime(2025, 9, 10),
-            isVerified: true,
-          ),
         ],
         historique: [
           AcademicYearRecord(
             academicYear: '2024-2025',
+            yearNumber: 3,
             level: 'Licence 3',
             className: 'L3-INFO-B',
             average: 14.90,
+            rank: 4,
+            totalStudents: 35,
+            annualResult: AnnualResult.admis,
             mention: 'Bien',
-            decision: 'Admis en Master',
+            decision: 'Admis en Mastère',
+            grades: [
+              SubjectGrade(subjectCode: 'ML301', subjectName: 'Machine Learning', coefficient: 3, grade: 15.5),
+              SubjectGrade(subjectCode: 'PYT302', subjectName: 'Python Data Science', coefficient: 3, grade: 14.3),
+            ],
           ),
         ],
       ),
       Student(
         id: 'std_03',
-        matricule: 'ETU-2026-003',
+        studentType: StudentType.initial,
+        matricule: 'INITIAL-2026-0003',
         nom: 'Tazi',
         prenom: 'Salma',
         dateNaissance: DateTime(2004, 2, 8),
@@ -374,7 +510,9 @@ class StudentRepository extends ChangeNotifier {
         filiere: 'Systèmes & Réseaux Informatiques',
         niveau: 'Licence 2 (L2)',
         classe: 'L2-SRI',
-        statut: StudentStatus.actif,
+        currentYear: 2,
+        programDurationYears: 3,
+        statut: StudentStatus.en_cours,
         genre: 'F',
         adresse: '45 Rue Ibn Battouta',
         documents: [
@@ -390,25 +528,36 @@ class StudentRepository extends ChangeNotifier {
         historique: [
           AcademicYearRecord(
             academicYear: '2024-2025',
+            yearNumber: 1,
             level: 'Licence 1',
             className: 'L1-INFO-A',
             average: 13.50,
+            rank: 8,
+            totalStudents: 40,
+            annualResult: AnnualResult.admis,
             mention: 'Assez Bien',
-            decision: 'Admis',
+            decision: 'Admis en 2ème année',
+            grades: [
+              SubjectGrade(subjectCode: 'SYS101', subjectName: 'Systèmes Linux', coefficient: 3, grade: 14.0),
+              SubjectGrade(subjectCode: 'MAT102', subjectName: 'Mathématiques', coefficient: 2, grade: 12.75),
+            ],
           ),
         ],
       ),
       Student(
         id: 'std_04',
-        matricule: 'ETU-2026-004',
+        studentType: StudentType.alternant,
+        matricule: 'ALTERNANT-2026-0004',
         nom: 'Mansouri',
         prenom: 'Omar',
         dateNaissance: DateTime(2001, 7, 30),
         email: 'omar.mansouri@unimanager.edu',
         telephone: '+212 6 22 11 00 99',
         filiere: 'Cybersécurité',
-        niveau: 'Master 2 (M2)',
+        niveau: 'Mastère 2 (M2)',
         classe: 'M2-CYBER',
+        currentYear: 2,
+        programDurationYears: 2,
         statut: StudentStatus.diplome,
         genre: 'M',
         adresse: '88 Boulevard Hassan II',
@@ -424,26 +573,49 @@ class StudentRepository extends ChangeNotifier {
         ],
         historique: [
           AcademicYearRecord(
+            academicYear: '2023-2024',
+            yearNumber: 1,
+            level: 'Mastère 1',
+            className: 'M1-CYBER',
+            average: 16.40,
+            rank: 2,
+            totalStudents: 28,
+            annualResult: AnnualResult.admis,
+            mention: 'Très Bien',
+            decision: 'Admis en M2',
+          ),
+          AcademicYearRecord(
             academicYear: '2024-2025',
-            level: 'Master 2',
+            yearNumber: 2,
+            level: 'Mastère 2',
             className: 'M2-CYBER',
             average: 17.10,
+            rank: 1,
+            totalStudents: 26,
+            annualResult: AnnualResult.admis,
             mention: 'Très Bien',
-            decision: 'Diplômé avec Félicitations du Jury',
+            decision: 'Diplômé - Major de promotion',
+            grades: [
+              SubjectGrade(subjectCode: 'SEC501', subjectName: 'Pentesting & Audit', coefficient: 4, grade: 17.5),
+              SubjectGrade(subjectCode: 'CRY502', subjectName: 'Cryptographie Avancée', coefficient: 3, grade: 16.6),
+            ],
           ),
         ],
       ),
       Student(
         id: 'std_05',
-        matricule: 'ETU-2026-005',
+        studentType: StudentType.initial,
+        matricule: 'INITIAL-2026-0005',
         nom: 'Chraibi',
         prenom: 'Mehdi',
         dateNaissance: DateTime(2003, 10, 12),
         email: 'mehdi.chraibi@unimanager.edu',
         telephone: '+212 6 77 88 99 00',
         filiere: 'Génie Logiciel',
-        niveau: 'Licence 3 (L3)',
-        classe: 'L3-GL-B',
+        niveau: 'Licence 2 (L2)',
+        classe: 'L2-GL-B',
+        currentYear: 2,
+        programDurationYears: 3,
         statut: StudentStatus.suspendu,
         genre: 'M',
         adresse: 'Résidence Universitaire Al-Amal, Bâtiment B',
@@ -460,30 +632,51 @@ class StudentRepository extends ChangeNotifier {
         historique: [
           AcademicYearRecord(
             academicYear: '2023-2024',
+            yearNumber: 1,
             level: 'Licence 1',
             className: 'L1-INFO-B',
-            average: 12.00,
+            average: 11.20,
+            rank: 24,
+            totalStudents: 40,
+            annualResult: AnnualResult.admis,
             mention: 'Passable',
-            decision: 'Admis',
+            decision: 'Admis en L2',
+          ),
+          AcademicYearRecord(
+            academicYear: '2024-2025',
+            yearNumber: 2,
+            level: 'Licence 2',
+            className: 'L2-GL-B',
+            average: 8.95,
+            rank: 36,
+            totalStudents: 38,
+            annualResult: AnnualResult.redoublant,
+            mention: 'Insuffisant',
+            decision: 'Redoublant',
+            grades: [
+              SubjectGrade(subjectCode: 'POO201', subjectName: 'Java Orienté Objet', coefficient: 3, grade: 8.5),
+              SubjectGrade(subjectCode: 'BDD202', subjectName: 'Bases de Données', coefficient: 3, grade: 9.4),
+            ],
           ),
         ],
       ),
       Student(
         id: 'std_06',
-        matricule: 'ETU-2026-006',
+        studentType: StudentType.alternant,
+        matricule: 'ALTERNANT-2026-0006',
         nom: 'Berrada',
         prenom: 'Amina',
         dateNaissance: DateTime(2003, 5, 25),
         email: 'amina.berrada@unimanager.edu',
         telephone: '+212 6 43 21 87 65',
         filiere: 'Management des SI',
-        niveau: 'Master 1 (M1)',
+        niveau: 'Mastère 1 (M1)',
         classe: 'M1-MSI',
-        statut: StudentStatus.actif,
+        currentYear: 1,
+        programDurationYears: 2,
+        statut: StudentStatus.en_cours,
         genre: 'F',
         adresse: '33 Avenue Mohammed VI',
-        documents: [],
-        historique: [],
       ),
     ]);
   }

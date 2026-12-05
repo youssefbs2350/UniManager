@@ -1,5 +1,26 @@
 import 'package:flutter/material.dart';
 
+class ThemeController extends ChangeNotifier {
+  static final ThemeController _instance = ThemeController._internal();
+  factory ThemeController() => _instance;
+  ThemeController._internal();
+
+  ThemeMode _themeMode = ThemeMode.light;
+
+  ThemeMode get themeMode => _themeMode;
+  bool get isDarkMode => _themeMode == ThemeMode.dark;
+
+  void toggleTheme() {
+    _themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
+    notifyListeners();
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    _themeMode = mode;
+    notifyListeners();
+  }
+}
+
 class AppTheme {
   // Couleurs principales de la charte graphique UniManager
   static const Color primaryBlue = Color(0xFF1E3A8A); // Bleu Universitaire Royal
@@ -8,9 +29,15 @@ class AppTheme {
   static const Color backgroundLight = Color(0xFFF8FAFC);
   static const Color surfaceWhite = Colors.white;
   static const Color cardBorder = Color(0xFFE2E8F0);
-  
+
+  // Couleurs Mode Nuit
+  static const Color backgroundDark = Color(0xFF0B1120);
+  static const Color surfaceDark = Color(0xFF111827);
+  static const Color cardDark = Color(0xFF1E293B);
+  static const Color cardBorderDark = Color(0xFF334155);
+
   // Couleurs d'état
-  static const Color statusActive = Color(0xFF10B981); // Vert Émeraude (Actif)
+  static const Color statusActive = Color(0xFF10B981); // Vert Émeraude (En cours)
   static const Color statusSuspended = Color(0xFFF59E0B); // Orange Ambre (Suspendu)
   static const Color statusGraduated = Color(0xFF6366F1); // Indigo (Diplômé)
   static const Color statusError = Color(0xFFEF4444); // Rouge
@@ -82,6 +109,81 @@ class AppTheme {
           borderSide: const BorderSide(color: statusError, width: 1.5),
         ),
         hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+      ),
+    );
+  }
+
+  static ThemeData get darkTheme {
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: secondaryCyan,
+        primary: secondaryCyan,
+        secondary: const Color(0xFF38BDF8),
+        surface: cardDark,
+        brightness: Brightness.dark,
+      ),
+      scaffoldBackgroundColor: backgroundDark,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: surfaceDark,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: cardDark,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: cardBorderDark, width: 1),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surfaceDark,
+        indicatorColor: secondaryCyan.withOpacity(0.2),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: secondaryCyan,
+          foregroundColor: const Color(0xFF0F172A),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surfaceDark,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: cardBorderDark),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: cardBorderDark),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: secondaryCyan, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: statusError, width: 1.5),
+        ),
+        hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 14),
       ),
     );
   }

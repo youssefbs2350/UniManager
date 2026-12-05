@@ -24,10 +24,11 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   late TextEditingController _adresseController;
 
   DateTime? _selectedDateNaissance;
+  StudentType _selectedType = StudentType.initial;
   String _selectedFiliere = 'Génie Logiciel';
   String _selectedNiveau = 'Licence 3 (L3)';
   String? _selectedClasse;
-  StudentStatus _selectedStatus = StudentStatus.actif;
+  StudentStatus _selectedStatus = StudentStatus.en_cours;
   String _selectedGenre = 'M';
 
   bool get isEditing => widget.studentToEdit != null;
@@ -37,6 +38,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     super.initState();
     final s = widget.studentToEdit;
     if (s != null) {
+      _selectedType = s.studentType;
       _matriculeController = TextEditingController(text: s.matricule);
       _nomController = TextEditingController(text: s.nom);
       _prenomController = TextEditingController(text: s.prenom);
@@ -50,7 +52,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _selectedStatus = s.statut;
       _selectedGenre = s.genre;
     } else {
-      _matriculeController = TextEditingController(text: _repo.generateNextMatricule());
+      _matriculeController =
+          TextEditingController(text: _repo.generateNextMatricule(_selectedType));
       _nomController = TextEditingController();
       _prenomController = TextEditingController();
       _emailController = TextEditingController();
@@ -79,7 +82,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       context: context,
       initialDate: _selectedDateNaissance ?? DateTime(2004, 1, 1),
       firstDate: DateTime(1970),
-      lastDate: DateTime(now.year - 15), // Doit avoir au moins 15 ans
+      lastDate: DateTime(now.year - 15),
       helpText: 'Date de naissance de l\'étudiant',
     );
     if (picked != null) {
@@ -102,9 +105,15 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       return;
     }
 
+    final duration = _repo.getDurationForNiveau(_selectedNiveau);
     final newStudent = Student(
-      id: isEditing ? widget.studentToEdit!.id : 'std_${DateTime.now().millisecondsSinceEpoch}',
+      id: isEditing
+          ? widget.studentToEdit!.id
+          : 'std_${DateTime.now().millisecondsSinceEpoch}',
       matricule: _matriculeController.text.trim().toUpperCase(),
+      studentType: _selectedType,
+      matriculeHistory:
+          isEditing ? widget.studentToEdit!.matriculeHistory : [],
       nom: _nomController.text.trim(),
       prenom: _prenomController.text.trim(),
       dateNaissance: _selectedDateNaissance!,
@@ -113,9 +122,14 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       filiere: _selectedFiliere,
       niveau: _selectedNiveau,
       classe: _selectedClasse!,
+      currentYear: isEditing ? widget.studentToEdit!.currentYear : 1,
+      programDurationYears: duration,
       statut: _selectedStatus,
+      isArchived: isEditing ? widget.studentToEdit!.isArchived : false,
       genre: _selectedGenre,
-      adresse: _adresseController.text.trim().isEmpty ? 'Campus Universitaire' : _adresseController.text.trim(),
+      adresse: _adresseController.text.trim().isEmpty
+          ? 'Campus Universitaire'
+          : _adresseController.text.trim(),
       documents: isEditing ? widget.studentToEdit!.documents : [],
       historique: isEditing ? widget.studentToEdit!.historique : [],
     );
@@ -131,7 +145,9 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              isEditing ? 'Dossier étudiant mis à jour' : 'Étudiant enregistré avec succès',
+              isEditing
+                  ? 'Dossier étudiant mis à jour'
+                  : 'Étudiant enregistré avec succès',
             ),
             backgroundColor: AppTheme.statusActive,
           ),
@@ -156,6 +172,11 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     if (!availableClasses.contains(_selectedClasse)) {
       _selectedClasse = availableClasses.isNotEmpty ? availableClasses.first : null;
     }
+    final typeChanged =
+        isEditing && _selectedType != widget.studentToEdit!.studentType;
+
+    // Règle CDC : "Diplômé" ne peut pas être saisi manuellement
+    final allowedStatuses = [StudentStatus.en_cours, StudentStatus.suspendu];
 
     return Scaffold(
       appBar: AppBar(
@@ -163,10 +184,13 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         actions: [
           TextButton.icon(
             onPressed: _saveStudent,
-            icon: const Icon(Icons.check, color: AppTheme.primaryBlue),
-            label: const Text(
+            icon: Icon(Icons.check, color: Theme.of(context).colorScheme.primary),
+            label: Text(
               'Enregistrer',
-              style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -176,44 +200,73 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Section 1 : Identifiants & État Civil
-            _buildSectionHeader('Identité de l\'étudiant', Icons.badge_outlined),
+            _buildSectionHeader('Type & Matricule (CDC)', Icons.badge_outlined),
             const SizedBox(height: 12),
+            DropdownButtonFormField<StudentType>(
+              initialValue: _selectedType,
+              decoration: const InputDecoration(
+                labelText: 'Type d\'étudiant *',
+                prefixIcon: Icon(Icons.category_outlined),
+              ),
+              items: StudentType.values
+                  .map((t) => DropdownMenuItem(
+                        value: t,
+                        child: Text('${t.label} (${t.matriculePrefix})'),
+                      ))
+                  .toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _selectedType = val;
+                    if (!isEditing) {
+                      _matriculeController.text =
+                          _repo.generateNextMatricule(val);
+                    }
+                  });
+                }
+              },
+            ),
+            if (typeChanged) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusSuspended.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.statusSuspended.withOpacity(0.4)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 18, color: AppTheme.statusSuspended),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Le changement de type générera automatiquement un nouveau matricule et conservera l\'ancien dans l\'historique.',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
                   flex: 2,
                   child: TextFormField(
                     controller: _matriculeController,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      labelText: 'Matricule *',
-                      hintText: 'ETU-2026-XXX',
-                      suffixIcon: isEditing
-                          ? null
-                          : IconButton(
-                              icon: const Icon(Icons.refresh),
-                              tooltip: 'Générer matricule',
-                              onPressed: () {
-                                setState(() {
-                                  _matriculeController.text = _repo.generateNextMatricule();
-                                });
-                              },
-                            ),
+                    readOnly: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Matricule généré (TYPE-ANNÉE-NUMÉRO)',
+                      helperText: 'Généré automatiquement selon le type',
                     ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'Matricule requis';
-                      if (!_repo.isMatriculeUnique(val, excludeStudentId: widget.studentToEdit?.id)) {
-                        return 'Ce matricule existe déjà';
-                      }
-                      return null;
-                    },
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: _selectedGenre,
+                    initialValue: _selectedGenre,
                     decoration: const InputDecoration(labelText: 'Genre'),
                     items: const [
                       DropdownMenuItem(value: 'M', child: Text('Homme')),
@@ -226,7 +279,10 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
+
+            _buildSectionHeader('Identité de l\'étudiant', Icons.person_outline),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -234,7 +290,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     controller: _prenomController,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(labelText: 'Prénom *'),
-                    validator: (val) => val == null || val.trim().isEmpty ? 'Prénom requis' : null,
+                    validator: (val) =>
+                        val == null || val.trim().isEmpty ? 'Prénom requis' : null,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -243,7 +300,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     controller: _nomController,
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(labelText: 'Nom *'),
-                    validator: (val) => val == null || val.trim().isEmpty ? 'Nom requis' : null,
+                    validator: (val) =>
+                        val == null || val.trim().isEmpty ? 'Nom requis' : null,
                   ),
                 ),
               ],
@@ -261,23 +319,20 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                   _selectedDateNaissance != null
                       ? '${_selectedDateNaissance!.day.toString().padLeft(2, '0')}/${_selectedDateNaissance!.month.toString().padLeft(2, '0')}/${_selectedDateNaissance!.year}'
                       : 'Sélectionner la date',
-                  style: TextStyle(
-                    color: _selectedDateNaissance != null ? Colors.black87 : Colors.grey.shade600,
-                  ),
                 ),
               ),
             ),
             const SizedBox(height: 24),
 
-            // Section 2 : Affectation Pédagogique
             _buildSectionHeader('Affectation pédagogique', Icons.school_outlined),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _selectedFiliere,
+              initialValue: _selectedFiliere,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Filière *'),
               items: _repo.availableFilieres
-                  .map((f) => DropdownMenuItem(value: f, child: Text(f, overflow: TextOverflow.ellipsis)))
+                  .map((f) => DropdownMenuItem(
+                      value: f, child: Text(f, overflow: TextOverflow.ellipsis)))
                   .toList(),
               onChanged: (val) {
                 if (val != null) {
@@ -294,11 +349,13 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: _selectedNiveau,
+                    initialValue: _selectedNiveau,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Niveau *'),
                     items: _repo.availableNiveaux
-                        .map((n) => DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)))
+                        .map((n) => DropdownMenuItem(
+                            value: n,
+                            child: Text(n, overflow: TextOverflow.ellipsis)))
                         .toList(),
                     onChanged: (val) {
                       if (val != null) setState(() => _selectedNiveau = val);
@@ -308,9 +365,10 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: _selectedClasse,
+                    initialValue: _selectedClasse,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Classe / Groupe *'),
+                    decoration:
+                        const InputDecoration(labelText: 'Classe / Groupe *'),
                     items: availableClasses
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                         .toList(),
@@ -323,19 +381,36 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<StudentStatus>(
-              value: _selectedStatus,
-              decoration: const InputDecoration(labelText: 'Statut administratif *'),
-              items: StudentStatus.values
-                  .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
-                  .toList(),
-              onChanged: (val) {
-                if (val != null) setState(() => _selectedStatus = val);
-              },
-            ),
+            if (isEditing && _selectedStatus == StudentStatus.diplome)
+              InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Statut administratif',
+                  helperText: 'Calculé automatiquement (non modifiable manuellement)',
+                ),
+                child: const Text(
+                  'Diplômé (calculé automatiquement)',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              )
+            else
+              DropdownButtonFormField<StudentStatus>(
+                initialValue: allowedStatuses.contains(_selectedStatus)
+                    ? _selectedStatus
+                    : StudentStatus.en_cours,
+                decoration: const InputDecoration(
+                  labelText: 'Statut administratif *',
+                  helperText: 'Le statut "Diplômé" est calculé automatiquement',
+                ),
+                items: allowedStatuses
+                    .map((s) =>
+                        DropdownMenuItem(value: s, child: Text(s.label)))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedStatus = val);
+                },
+              ),
             const SizedBox(height: 24),
 
-            // Section 3 : Coordonnées
             _buildSectionHeader('Coordonnées & Contact', Icons.email_outlined),
             const SizedBox(height: 12),
             TextFormField(
@@ -367,7 +442,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 hintText: '+212 6 XX XX XX XX',
                 prefixIcon: Icon(Icons.phone_outlined),
               ),
-              validator: (val) => val == null || val.trim().isEmpty ? 'Téléphone requis' : null,
+              validator: (val) =>
+                  val == null || val.trim().isEmpty ? 'Téléphone requis' : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -386,7 +462,9 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 minimumSize: const Size.fromHeight(52),
               ),
               child: Text(
-                isEditing ? 'Enregistrer les modifications' : 'Créer le dossier étudiant',
+                isEditing
+                    ? 'Enregistrer les modifications'
+                    : 'Créer le dossier étudiant',
                 style: const TextStyle(fontSize: 16),
               ),
             ),
@@ -400,14 +478,13 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: AppTheme.primaryBlue),
+        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
         Text(
           title,
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF0F172A),
           ),
         ),
       ],

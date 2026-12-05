@@ -18,9 +18,13 @@ public class Student {
     @Id
     private String id;
 
-    @NotBlank(message = "Le matricule est obligatoire")
     @Indexed(unique = true)
     private String matricule;
+
+    @NotNull(message = "Le type d'étudiant est obligatoire")
+    private StudentType studentType = StudentType.initial;
+
+    private List<String> matriculeHistory = new ArrayList<>();
 
     @NotBlank(message = "Le nom est obligatoire")
     private String nom;
@@ -47,9 +51,14 @@ public class Student {
     @NotBlank(message = "La classe est obligatoire")
     private String classe;
 
-    @NotNull(message = "Le statut est obligatoire")
-    private StudentStatus statut = StudentStatus.actif;
+    private int currentYear = 1;
+    private int programDurationYears = 3; // Ex: Licence = 3 ans, Mastère = 2 ans
 
+    @NotNull(message = "Le statut est obligatoire")
+    private StudentStatus statut = StudentStatus.en_cours;
+
+    private boolean archived = false;
+    private String avatarFileId; // ID GridFS MongoDB
     private String avatarUrl;
     private String genre = "M";
     private String adresse = "Campus Universitaire";
@@ -65,6 +74,14 @@ public class Student {
 
     public String getMatricule() { return matricule; }
     public void setMatricule(String matricule) { this.matricule = matricule; }
+
+    public StudentType getStudentType() { return studentType; }
+    public void setStudentType(StudentType studentType) { this.studentType = studentType; }
+
+    public List<String> getMatriculeHistory() { return matriculeHistory; }
+    public void setMatriculeHistory(List<String> matriculeHistory) {
+        this.matriculeHistory = matriculeHistory != null ? matriculeHistory : new ArrayList<>();
+    }
 
     public String getNom() { return nom; }
     public void setNom(String nom) { this.nom = nom; }
@@ -90,8 +107,20 @@ public class Student {
     public String getClasse() { return classe; }
     public void setClasse(String classe) { this.classe = classe; }
 
+    public int getCurrentYear() { return currentYear; }
+    public void setCurrentYear(int currentYear) { this.currentYear = currentYear; }
+
+    public int getProgramDurationYears() { return programDurationYears; }
+    public void setProgramDurationYears(int programDurationYears) { this.programDurationYears = programDurationYears; }
+
     public StudentStatus getStatut() { return statut; }
     public void setStatut(StudentStatus statut) { this.statut = statut; }
+
+    public boolean isArchived() { return archived; }
+    public void setArchived(boolean archived) { this.archived = archived; }
+
+    public String getAvatarFileId() { return avatarFileId; }
+    public void setAvatarFileId(String avatarFileId) { this.avatarFileId = avatarFileId; }
 
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }

@@ -15,7 +15,8 @@ class StudentDetailScreen extends StatefulWidget {
   State<StudentDetailScreen> createState() => _StudentDetailScreenState();
 }
 
-class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTickerProviderStateMixin {
+class _StudentDetailScreenState extends State<StudentDetailScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final StudentRepository _repo = StudentRepository();
 
@@ -32,6 +33,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
   }
 
   void _showChangeStatusDialog(Student student) {
+    // Règle CDC : "Diplômé" ne peut pas être saisi manuellement. Seul En cours / Suspendu.
+    final allowedStatuses = [StudentStatus.en_cours, StudentStatus.suspendu];
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -58,20 +62,22 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 const Text(
-                  'Sélectionnez le nouveau statut pour cet étudiant selon les règles de scolarité :',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                  'Seuls les statuts "En cours" et "Suspendu" peuvent être saisis manuellement. Le statut "Diplômé" est calculé automatiquement selon les résultats annuels.',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
                 ),
-                const SizedBox(height: 20),
-                ...StudentStatus.values.map((status) {
+                const SizedBox(height: 16),
+                ...allowedStatuses.map((status) {
                   final isCurrent = student.statut == status;
                   return Card(
                     margin: const EdgeInsets.only(bottom: 10),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
-                        color: isCurrent ? AppTheme.primaryBlue : AppTheme.cardBorder,
+                        color: isCurrent
+                            ? AppTheme.secondaryCyan
+                            : AppTheme.cardBorder,
                         width: isCurrent ? 2 : 1,
                       ),
                     ),
@@ -80,11 +86,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                       title: Text(
                         status.label,
                         style: TextStyle(
-                          fontWeight: isCurrent ? FontWeight.bold : FontWeight.w600,
+                          fontWeight:
+                              isCurrent ? FontWeight.bold : FontWeight.w600,
                         ),
                       ),
                       trailing: isCurrent
-                          ? const Icon(Icons.check, color: AppTheme.primaryBlue)
+                          ? const Icon(Icons.check, color: AppTheme.secondaryCyan)
                           : null,
                       onTap: () async {
                         final nav = Navigator.of(ctx);
@@ -103,7 +110,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                           nav.pop();
                           messenger.showSnackBar(
                             SnackBar(
-                              content: Text(e.toString().replaceAll('Exception: ', '')),
+                              content:
+                                  Text(e.toString().replaceAll('Exception: ', '')),
                               backgroundColor: AppTheme.statusError,
                             ),
                           );
@@ -117,6 +125,105 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
           ),
         );
       },
+    );
+  }
+
+  void _showSimulateResultDialog(Student student) {
+    final avgController = TextEditingController(text: '14.50');
+    final rankController = TextEditingController(text: '5');
+    AnnualResult result = AnnualResult.admis;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Résultat annuel (Module 4)'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'La validation du relevé annuel recalcule automatiquement l\'année en cours et le statut (En cours / Diplômé).',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<AnnualResult>(
+                initialValue: result,
+                decoration: const InputDecoration(labelText: 'Décision annuelle'),
+                items: [AnnualResult.admis, AnnualResult.redoublant]
+                    .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) setDialogState(() => result = val);
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: avgController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Moyenne /20'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: rankController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Classement'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Annuler'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final avg = double.tryParse(avgController.text) ?? 12.0;
+                final rank = int.tryParse(rankController.text) ?? 10;
+                final record = AcademicYearRecord(
+                  academicYear: '2025-2026',
+                  yearNumber: student.currentYear,
+                  level: student.niveau,
+                  className: student.classe,
+                  average: avg.clamp(0.0, 20.0),
+                  rank: rank,
+                  totalStudents: 35,
+                  annualResult: result,
+                  mention: avg >= 16
+                      ? 'Très Bien'
+                      : (avg >= 14
+                          ? 'Bien'
+                          : (avg >= 12 ? 'Assez Bien' : 'Insuffisant')),
+                  decision: result == AnnualResult.admis
+                      ? (student.currentYear >= student.programDurationYears
+                          ? 'Diplômé'
+                          : 'Admis année suivante')
+                      : 'Redoublant',
+                );
+
+                final nav = Navigator.of(ctx);
+                final messenger = ScaffoldMessenger.of(context);
+                await _repo.applyAnnualResult(student.id, record);
+                nav.pop();
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Relevé validé : parcours et statut recalculés !'),
+                    backgroundColor: AppTheme.statusActive,
+                  ),
+                );
+              },
+              child: const Text('Valider & Recalculer'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -143,7 +250,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
               dialogNav.pop();
               rootNav.pop();
               messenger.showSnackBar(
-                const SnackBar(content: Text('Dossier étudiant supprimé avec succès')),
+                const SnackBar(
+                    content: Text('Dossier étudiant supprimé avec succès')),
               );
             },
             child: const Text('Supprimer'),
@@ -162,7 +270,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
         if (student == null) {
           return Scaffold(
             appBar: AppBar(title: const Text('Dossier introuvable')),
-            body: const Center(child: Text('L\'étudiant recherché n\'existe plus.')),
+            body: const Center(
+                child: Text('L\'étudiant recherché n\'existe plus.')),
           );
         }
 
@@ -171,7 +280,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
             headerSliverBuilder: (context, innerBoxIsScrolled) {
               return [
                 SliverAppBar(
-                  expandedHeight: 280,
+                  expandedHeight: 295,
                   pinned: true,
                   title: innerBoxIsScrolled ? Text(student.nomComplet) : null,
                   actions: [
@@ -182,16 +291,29 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => StudentFormScreen(studentToEdit: student),
+                            builder: (_) =>
+                                StudentFormScreen(studentToEdit: student),
                           ),
                         );
                         setState(() {});
                       },
                     ),
                     PopupMenuButton<String>(
-                      onSelected: (val) {
+                      onSelected: (val) async {
                         if (val == 'status') {
                           _showChangeStatusDialog(student);
+                        } else if (val == 'archive') {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final wasArchived = student.isArchived;
+                          await _repo.toggleArchive(
+                              student.id, !wasArchived);
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(wasArchived
+                                  ? 'Dossier restauré des archives'
+                                  : 'Dossier archivé'),
+                            ),
+                          );
                         } else if (val == 'delete') {
                           _confirmDelete(student);
                         }
@@ -203,7 +325,24 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                             children: [
                               Icon(Icons.swap_horiz, size: 20),
                               SizedBox(width: 10),
-                              Text('Changer le statut'),
+                              Text('Changer le statut (En cours / Suspendu)'),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'archive',
+                          child: Row(
+                            children: [
+                              Icon(
+                                student.isArchived
+                                    ? Icons.unarchive_outlined
+                                    : Icons.archive_outlined,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(student.isArchived
+                                  ? 'Restaurer des archives'
+                                  : 'Archiver le dossier'),
                             ],
                           ),
                         ),
@@ -211,9 +350,11 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                           value: 'delete',
                           child: Row(
                             children: [
-                              Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                              Icon(Icons.delete_outline,
+                                  size: 20, color: Colors.red),
                               SizedBox(width: 10),
-                              Text('Supprimer le dossier', style: TextStyle(color: Colors.red)),
+                              Text('Supprimer le dossier',
+                                  style: TextStyle(color: Colors.red)),
                             ],
                           ),
                         ),
@@ -239,22 +380,23 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               CircleAvatar(
-                                radius: 42,
+                                radius: 40,
                                 backgroundColor: Colors.white,
                                 child: CircleAvatar(
-                                  radius: 39,
-                                  backgroundColor: AppTheme.secondaryCyan.withOpacity(0.2),
+                                  radius: 37,
+                                  backgroundColor:
+                                      AppTheme.secondaryCyan.withOpacity(0.2),
                                   child: Text(
                                     '${student.prenom[0]}${student.nom[0]}',
                                     style: const TextStyle(
-                                      fontSize: 28,
+                                      fontSize: 26,
                                       fontWeight: FontWeight.bold,
                                       color: AppTheme.primaryBlue,
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               Text(
                                 student.nomComplet,
                                 style: const TextStyle(
@@ -264,21 +406,26 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
                                 children: [
                                   InkWell(
                                     onTap: () {
-                                      Clipboard.setData(ClipboardData(text: student.matricule));
+                                      Clipboard.setData(
+                                          ClipboardData(text: student.matricule));
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
-                                          content: Text('Matricule copié dans le presse-papier'),
+                                          content: Text(
+                                              'Matricule copié dans le presse-papier'),
                                           duration: Duration(seconds: 1),
                                         ),
                                       );
                                     },
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 3),
                                       decoration: BoxDecoration(
                                         color: Colors.white.withOpacity(0.15),
                                         borderRadius: BorderRadius.circular(6),
@@ -295,13 +442,16 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                                             ),
                                           ),
                                           const SizedBox(width: 4),
-                                          const Icon(Icons.copy, size: 12, color: Colors.white70),
+                                          const Icon(Icons.copy,
+                                              size: 12, color: Colors.white70),
                                         ],
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  StatusBadge(status: student.statut, isCompact: true),
+                                  StatusBadge(
+                                      status: student.statut, isCompact: true),
+                                  StudentTypeBadge(
+                                      studentType: student.studentType),
                                 ],
                               ),
                             ],
@@ -318,7 +468,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                     indicatorWeight: 3,
                     tabs: const [
                       Tab(text: 'Informations'),
-                      Tab(text: 'Parcours'),
+                      Tab(text: 'Parcours & Notes'),
                       Tab(text: 'Documents'),
                     ],
                   ),
@@ -340,23 +490,86 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
   }
 
   Widget _buildInfoTab(Student student) {
+    final avg = student.latestAverage;
+    final String aiAdvice;
+    final Color aiColor;
+    if (student.statut == StudentStatus.suspendu) {
+      aiAdvice =
+          'Risque élevé : Dossier suspendu. Planifier un entretien pédagogique de réintégration.';
+      aiColor = AppTheme.statusError;
+    } else if (avg != null && avg < 10.5) {
+      aiAdvice =
+          'Risque modéré : Moyenne récente fragile (${avg.toStringAsFixed(2)}/20). Tutorat conseillé.';
+      aiColor = AppTheme.statusSuspended;
+    } else {
+      aiAdvice =
+          'Trajectoire favorable (${avg != null ? "${avg.toStringAsFixed(2)}/20" : "Nouvelle inscription"}) : Forte probabilité de réussite.';
+      aiColor = AppTheme.statusActive;
+    }
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Carte Affectation Académique
+        // Analyse IA rapide
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: aiColor.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.auto_awesome, color: aiColor, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Diagnostic IA UniManager',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: aiColor,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        aiAdvice,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
         _buildSectionCard(
-          title: 'Affectation Académique',
+          title: 'Affectation & Parcours',
           icon: Icons.school_outlined,
           children: [
+            _buildDetailRow('Type d\'étudiant', student.studentType.label,
+                isBold: true),
             _buildDetailRow('Filière', student.filiere, isBold: true),
             _buildDetailRow('Niveau', student.niveau),
+            _buildDetailRow('Année du parcours',
+                'Année ${student.currentYear} / ${student.programDurationYears}'),
             _buildDetailRow('Classe / Groupe', student.classe, highlight: true),
-            _buildDetailRow('Statut de scolarité', student.statut.label),
+            _buildDetailRow('Statut', student.statut.label),
+            if (student.matriculeHistory.isNotEmpty)
+              _buildDetailRow('Ancien(s) matricule(s)',
+                  student.matriculeHistory.join(', ')),
           ],
         ),
         const SizedBox(height: 16),
 
-        // Carte Coordonnées & Contact
         _buildSectionCard(
           title: 'Coordonnées & Contact',
           icon: Icons.contact_mail_outlined,
@@ -368,14 +581,15 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
         ),
         const SizedBox(height: 16),
 
-        // Carte État Civil
         _buildSectionCard(
-          title: 'État Civil',
+          title: 'État Civil & Identifiant Technique',
           icon: Icons.person_outline,
           children: [
+            _buildDetailRow('ID Technique (intermodules)', student.id),
             _buildDetailRow('Nom', student.nom),
             _buildDetailRow('Prénom', student.prenom),
-            _buildDetailRow('Genre', student.genre == 'M' ? 'Masculin' : 'Féminin'),
+            _buildDetailRow(
+                'Genre', student.genre == 'M' ? 'Masculin' : 'Féminin'),
             _buildDetailRow(
               'Date de naissance',
               '${student.dateNaissance.day.toString().padLeft(2, '0')}/${student.dateNaissance.month.toString().padLeft(2, '0')}/${student.dateNaissance.year}',
@@ -387,102 +601,176 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
   }
 
   Widget _buildHistoryTab(Student student) {
-    if (student.historique.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.history_edu, size: 56, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            const Text(
-              'Aucun historique antérieur',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'L\'étudiant est en cours de sa première année d\'inscription.',
-              style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-            ),
-          ],
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppTheme.primaryBlue,
+        icon: const Icon(Icons.calculate_outlined, color: Colors.white),
+        label: const Text(
+          'Valider résultat annuel',
+          style: TextStyle(color: Colors.white),
         ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: student.historique.length,
-      itemBuilder: (context, index) {
-        final item = student.historique[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryBlue.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        item.academicYear,
-                        style: const TextStyle(
-                          color: AppTheme.primaryBlue,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
+        onPressed: () => _showSimulateResultDialog(student),
+      ),
+      body: student.historique.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.history_edu, size: 56, color: Colors.grey.shade400),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Aucun relevé annuel publié',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Tant que le résultat n\'est pas publié, le statut reste "En cours".',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
+              itemCount: student.historique.length,
+              itemBuilder: (context, index) {
+                final item = student.historique[index];
+                final isPassed = item.annualResult == AnnualResult.admis;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ExpansionTile(
+                    tilePadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    childrenPadding:
+                        const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    title: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppTheme.secondaryCyan.withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            item.academicYear,
+                            style: const TextStyle(
+                              color: AppTheme.secondaryCyan,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.green.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Moyenne : ${item.average.toStringAsFixed(2)} / 20',
-                        style: const TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                        Row(
+                          children: [
+                            if (item.rank != null)
+                              Container(
+                                margin: const EdgeInsets.only(right: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.withOpacity(0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'Rang ${item.rank}/${item.totalStudents ?? "?"}',
+                                  style: const TextStyle(
+                                    color: Color(0xFFB45309),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: (isPassed
+                                        ? AppTheme.statusActive
+                                        : AppTheme.statusError)
+                                    .withOpacity(0.14),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${item.average.toStringAsFixed(2)}/20',
+                                style: TextStyle(
+                                  color: isPassed
+                                      ? AppTheme.statusActive
+                                      : AppTheme.statusError,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
+                      ],
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item.level} - ${item.className}',
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Mention : ${item.mention} • ${item.decision}',
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '${item.level} - ${item.className}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Text(
-                      'Mention : ${item.mention}',
-                      style: const TextStyle(color: Color(0xFF475569), fontSize: 13),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      'Décision : ${item.decision}',
-                      style: const TextStyle(
-                        color: AppTheme.primaryBlue,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                    children: item.grades.isEmpty
+                        ? [
+                            const Text(
+                              'Détail des matières disponible après publication Module 4.',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF94A3B8)),
+                            )
+                          ]
+                        : [
+                            const Divider(),
+                            ...item.grades.map(
+                              (g) => Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${g.subjectCode} - ${g.subjectName} (coef ${g.coefficient})',
+                                        style: const TextStyle(fontSize: 12.5),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${g.grade.toStringAsFixed(2)} / 20',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12.5,
+                                        color: g.grade >= 10
+                                            ? AppTheme.statusActive
+                                            : AppTheme.statusError,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                  ),
+                );
+              },
             ),
-          ),
-        );
-      },
     );
   }
 
@@ -491,7 +779,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppTheme.primaryBlue,
         icon: const Icon(Icons.upload_file, color: Colors.white),
-        label: const Text('Ajouter un document', style: TextStyle(color: Colors.white)),
+        label: const Text('Ajouter un document',
+            style: TextStyle(color: Colors.white)),
         onPressed: () {
           _showUploadDocumentDialog(student);
         },
@@ -501,15 +790,19 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.folder_open_outlined, size: 56, color: Colors.grey.shade400),
+                  Icon(Icons.folder_open_outlined,
+                      size: 56, color: Colors.grey.shade400),
                   const SizedBox(height: 12),
                   const Text(
                     'Aucun document administratif',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF64748B)),
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Appuyez sur "Ajouter" pour téléverser une pièce.',
+                    'Appuyez sur "Ajouter" pour téléverser une pièce (MongoDB GridFS).',
                     style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                   ),
                 ],
@@ -523,18 +816,21 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     leading: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: Colors.red.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.picture_as_pdf, color: Colors.red, size: 24),
+                      child: const Icon(Icons.picture_as_pdf,
+                          color: Colors.red, size: 24),
                     ),
                     title: Text(
                       doc.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,23 +838,27 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
                         const SizedBox(height: 4),
                         Text(
                           '${doc.fileName} • ${doc.category}',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF64748B)),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Déposé le ${doc.uploadDate.day}/${doc.uploadDate.month}/${doc.uploadDate.year}',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF94A3B8)),
                         ),
                       ],
                     ),
                     trailing: doc.isVerified
                         ? const Tooltip(
                             message: 'Document vérifié et validé',
-                            child: Icon(Icons.verified, color: Colors.teal, size: 22),
+                            child: Icon(Icons.verified,
+                                color: Colors.teal, size: 22),
                           )
                         : const Tooltip(
                             message: 'En cours de validation',
-                            child: Icon(Icons.pending, color: Colors.amber, size: 22),
+                            child: Icon(Icons.pending,
+                                color: Colors.amber, size: 22),
                           ),
                   ),
                 );
@@ -588,9 +888,16 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
-                value: category,
+                initialValue: category,
                 decoration: const InputDecoration(labelText: 'Catégorie'),
-                items: ['Identité', 'Baccalauréat', 'Attestation', 'Médical', 'Autre']
+                items: [
+                  'Identité',
+                  'Baccalauréat',
+                  'Attestation',
+                  'Médical',
+                  'Administratif',
+                  'Autre'
+                ]
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
                 onChanged: (val) {
@@ -605,20 +912,24 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
               child: const Text('Annuler'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (titleController.text.trim().isEmpty) return;
                 final newDoc = StudentDocument(
                   id: 'doc_${DateTime.now().millisecondsSinceEpoch}',
                   title: titleController.text.trim(),
                   category: category,
-                  fileName: '${titleController.text.trim().toLowerCase().replaceAll(' ', '_')}.pdf',
+                  fileName:
+                      '${titleController.text.trim().toLowerCase().replaceAll(' ', '_')}.pdf',
                   uploadDate: DateTime.now(),
                   isVerified: true,
                 );
-                final updatedList = List<StudentDocument>.from(student.documents)..add(newDoc);
-                _repo.updateStudent(student.copyWith(documents: updatedList));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
+                final updatedList =
+                    List<StudentDocument>.from(student.documents)..add(newDoc);
+                final nav = Navigator.of(ctx);
+                final messenger = ScaffoldMessenger.of(context);
+                await _repo.updateStudent(student.copyWith(documents: updatedList));
+                nav.pop();
+                messenger.showSnackBar(
                   const SnackBar(content: Text('Document téléversé avec succès')),
                 );
               },
@@ -643,14 +954,13 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
           children: [
             Row(
               children: [
-                Icon(icon, size: 20, color: AppTheme.primaryBlue),
+                Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   title,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F172A),
                   ),
                 ),
               ],
@@ -663,7 +973,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool isBold = false, bool highlight = false}) {
+  Widget _buildDetailRow(String label, String value,
+      {bool isBold = false, bool highlight = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -681,8 +992,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> with SingleTi
               textAlign: TextAlign.right,
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: isBold || highlight ? FontWeight.bold : FontWeight.w500,
-                color: highlight ? AppTheme.primaryBlue : const Color(0xFF0F172A),
+                fontWeight:
+                    isBold || highlight ? FontWeight.bold : FontWeight.w500,
+                color: highlight ? AppTheme.secondaryCyan : null,
               ),
             ),
           ),

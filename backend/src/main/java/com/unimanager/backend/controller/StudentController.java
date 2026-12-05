@@ -1,8 +1,10 @@
 package com.unimanager.backend.controller;
 
+import com.unimanager.backend.model.AcademicRecord;
 import com.unimanager.backend.model.Student;
 import com.unimanager.backend.model.StudentDocument;
 import com.unimanager.backend.model.StudentStatus;
+import com.unimanager.backend.model.StudentType;
 import com.unimanager.backend.service.StudentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -27,10 +29,12 @@ public class StudentController {
     public ResponseEntity<List<Student>> getAllStudents(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) StudentStatus status,
+            @RequestParam(required = false) StudentType studentType,
             @RequestParam(required = false) String filiere,
+            @RequestParam(required = false, defaultValue = "false") boolean includeArchived,
             @RequestParam(required = false, defaultValue = "name_asc") String sortBy
     ) {
-        return ResponseEntity.ok(studentService.getAllStudents(query, status, filiere, sortBy));
+        return ResponseEntity.ok(studentService.getAllStudents(query, status, studentType, filiere, includeArchived, sortBy));
     }
 
     @GetMapping("/{id}")
@@ -61,6 +65,17 @@ public class StudentController {
         }
         StudentStatus newStatus = StudentStatus.valueOf(statusValue);
         return ResponseEntity.ok(studentService.updateStatus(id, newStatus));
+    }
+
+    @PatchMapping("/{id}/archive")
+    public ResponseEntity<Student> archiveStudent(@PathVariable String id, @RequestBody Map<String, Boolean> payload) {
+        boolean archived = Boolean.TRUE.equals(payload.get("archived"));
+        return ResponseEntity.ok(studentService.toggleArchive(id, archived));
+    }
+
+    @PostMapping("/{id}/academic-results")
+    public ResponseEntity<Student> applyAnnualResult(@PathVariable String id, @RequestBody AcademicRecord record) {
+        return ResponseEntity.ok(studentService.applyAnnualResult(id, record));
     }
 
     @PostMapping("/{id}/documents")

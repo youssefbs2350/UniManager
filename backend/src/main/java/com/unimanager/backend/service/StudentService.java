@@ -1,8 +1,6 @@
 package com.unimanager.backend.service;
 
-import com.unimanager.backend.model.Student;
-import com.unimanager.backend.model.StudentDocument;
-import com.unimanager.backend.model.StudentStatus;
+import com.unimanager.backend.model.*;
 import com.unimanager.backend.repository.StudentMongoRepository;
 import org.springframework.stereotype.Service;
 
@@ -16,13 +14,19 @@ import java.util.UUID;
 public class StudentService {
 
     private final StudentMongoRepository repository;
+    private final MatriculeGeneratorService matriculeGenerator;
 
-    public StudentService(StudentMongoRepository repository) {
+    public StudentService(StudentMongoRepository repository, MatriculeGeneratorService matriculeGenerator) {
         this.repository = repository;
+        this.matriculeGenerator = matriculeGenerator;
     }
 
-    public List<Student> getAllStudents(String query, StudentStatus status, String filiere, String sortBy) {
+    public List<Student> getAllStudents(String query, StudentStatus status, StudentType studentType, String filiere, boolean includeArchived, String sortBy) {
         List<Student> students = repository.findAll();
+
+        if (!includeArchived) {
+            students = students.stream().filter(s -> !s.isArchived()).toList();
+        }
 
         if (query != null && !query.isBlank()) {
             String q = query.trim().toLowerCase();
@@ -37,6 +41,10 @@ public class StudentService {
 
         if (status != null) {
             students = students.stream().filter(s -> s.getStatut() == status).toList();
+        }
+
+        if (studentType != null) {
+            students = students.stream().filter(s -> s.getStudentType() == studentType).toList();
         }
 
         if (filiere != null && !filiere.isBlank() && !"Toutes".equalsIgnoreCase(filiere)) {
@@ -59,15 +67,29 @@ public class StudentService {
     }
 
     public Student createStudent(Student student) {
-        student.setMatricule(student.getMatricule().trim().toUpperCase());
-        student.setEmail(student.getEmail().trim().toLowerCase());
-
-        if (repository.existsByMatriculeIgnoreCase(student.getMatricule())) {
-            throw new IllegalArgumentException("Le matricule " + student.getMatricule() + " est déjà attribué à un autre étudiant.");
+        // Règle CDC : Le statut "Diplômé" ne peut pas être saisi manuellement
+        if (student.getStatut() == StudentStatus.diplome) {
+            throw new IllegalArgumentException("Le statut 'Diplômé' est calculé automatiquement et ne peut pas être saisi manuellement.");
+        }
+        if (student.getStatut() == null) {
+            student.setStatut(StudentStatus.en_cours);
         }
 
-        if (student.getStatut() == StudentStatus.actif &&
-            repository.existsByEmailIgnoreCaseAndStatut(student.getEmail(), StudentStatus.actif)) {
+        // Génération automatique du matricule selon le type d'étudiant (TYPE-ANNÉE-NUMÉRO)
+        if (student.getMatricule() == null || student.getMatricule().isBlank()) {
+            student.setMatricule(matriculeGenerator.generateUniqueMatricule(student.getStudentType()));
+        } else {
+            student.setMatricule(student.getMatricule().trim().toUpperCase());
+            if (repository.existsByMatriculeIgnoreCase(student.getMatricule())) {
+                throw new IllegalArgumentException("Le matricule " + student.getMatricule() + " est déjà attribué à un autre étudiant.");
+            }
+        }
+
+        student.setEmail(student.getEmail().trim().toLowerCase());
+
+        // Règle CDC : Une adresse email ne peut pas être associée à deux comptes actifs (en_cours)
+        if (student.getStatut() == StudentStatus.en_cours &&
+            repository.existsByEmailIgnoreCaseAndStatutNot(student.getEmail(), StudentStatus.suspendu)) {
             throw new IllegalArgumentException("L'adresse email " + student.getEmail() + " est déjà associée à un autre compte actif.");
         }
 
@@ -85,19 +107,32 @@ public class StudentService {
     public Student updateStudent(String id, Student updated) {
         Student existing = getStudentById(id);
 
-        String cleanMatricule = updated.getMatricule().trim().toUpperCase();
-        String cleanEmail = updated.getEmail().trim().toLowerCase();
-
-        if (repository.existsByMatriculeIgnoreCaseAndIdNot(cleanMatricule, id)) {
-            throw new IllegalArgumentException("Le matricule " + cleanMatricule + " existe déjà.");
+        // Règle CDC : Le statut "Diplômé" ne peut pas être saisi manuellement
+        if (updated.getStatut() == StudentStatus.diplome && existing.getStatut() != StudentStatus.diplome) {
+            throw new IllegalArgumentException("Le statut 'Diplômé' est calculé automatiquement à partir des résultats annuels.");
         }
 
-        if (updated.getStatut() == StudentStatus.actif &&
-            repository.existsByEmailIgnoreCaseAndStatutAndIdNot(cleanEmail, StudentStatus.actif, id)) {
+        String cleanEmail = updated.getEmail().trim().toLowerCase();
+        if (updated.getStatut() == StudentStatus.en_cours &&
+            repository.existsByEmailIgnoreCaseAndStatutNotAndIdNot(cleanEmail, StudentStatus.suspendu, id)) {
             throw new IllegalArgumentException("Cette adresse email est déjà utilisée par un compte actif.");
         }
 
-        existing.setMatricule(cleanMatricule);
+        // Règle CDC : Si le type change, un nouveau matricule est généré et l'ancien est conservé dans l'historique
+        if (updated.getStudentType() != null && updated.getStudentType() != existing.getStudentType()) {
+            if (existing.getMatricule() != null && !existing.getMatricule().isBlank()) {
+                existing.getMatriculeHistory().add(existing.getMatricule());
+            }
+            existing.setStudentType(updated.getStudentType());
+            existing.setMatricule(matriculeGenerator.generateUniqueMatricule(updated.getStudentType()));
+        } else if (updated.getMatricule() != null && !updated.getMatricule().isBlank()) {
+            String cleanMatricule = updated.getMatricule().trim().toUpperCase();
+            if (repository.existsByMatriculeIgnoreCaseAndIdNot(cleanMatricule, id)) {
+                throw new IllegalArgumentException("Le matricule " + cleanMatricule + " existe déjà.");
+            }
+            existing.setMatricule(cleanMatricule);
+        }
+
         existing.setNom(updated.getNom().trim());
         existing.setPrenom(updated.getPrenom().trim());
         existing.setDateNaissance(updated.getDateNaissance());
@@ -106,9 +141,15 @@ public class StudentService {
         existing.setFiliere(updated.getFiliere());
         existing.setNiveau(updated.getNiveau());
         existing.setClasse(updated.getClasse());
+        existing.setProgramDurationYears(updated.getProgramDurationYears() > 0 ? updated.getProgramDurationYears() : existing.getProgramDurationYears());
+        existing.setCurrentYear(updated.getCurrentYear() > 0 ? updated.getCurrentYear() : existing.getCurrentYear());
         existing.setStatut(updated.getStatut());
         existing.setGenre(updated.getGenre());
         existing.setAdresse(updated.getAdresse());
+        existing.setArchived(updated.isArchived());
+        if (updated.getAvatarFileId() != null) {
+            existing.setAvatarFileId(updated.getAvatarFileId());
+        }
         if (updated.getDocuments() != null) {
             existing.setDocuments(updated.getDocuments());
         }
@@ -119,16 +160,75 @@ public class StudentService {
         return repository.save(existing);
     }
 
+    /**
+     * Saisie manuelle du statut par l'administrateur : uniquement En cours ou Suspendu.
+     * Le statut Diplômé est interdit en saisie manuelle.
+     */
     public Student updateStatus(String id, StudentStatus newStatus) {
-        Student existing = getStudentById(id);
+        if (newStatus == StudentStatus.diplome) {
+            throw new IllegalArgumentException("Le statut 'Diplômé' ne peut pas être saisi manuellement.");
+        }
 
-        if (newStatus == StudentStatus.actif &&
-            repository.existsByEmailIgnoreCaseAndStatutAndIdNot(existing.getEmail(), StudentStatus.actif, id)) {
+        Student existing = getStudentById(id);
+        if (newStatus == StudentStatus.en_cours &&
+            repository.existsByEmailIgnoreCaseAndStatutNotAndIdNot(existing.getEmail(), StudentStatus.suspendu, id)) {
             throw new IllegalArgumentException("Impossible de réactiver : email déjà lié à un autre compte actif.");
         }
 
         existing.setStatut(newStatus);
+        if (newStatus == StudentStatus.en_cours) {
+            recalculateAcademicProgression(existing);
+        }
         return repository.save(existing);
+    }
+
+    /**
+     * Calcul automatique de l'année et du statut à partir du résultat annuel (Module 4)
+     * et de la durée du parcours.
+     */
+    public Student applyAnnualResult(String id, AcademicRecord record) {
+        Student student = getStudentById(id);
+
+        // Ajout ou mise à jour du relevé pour l'année concernée
+        List<AcademicRecord> history = student.getHistorique();
+        history.removeIf(r -> r.getAcademicYear().equalsIgnoreCase(record.getAcademicYear()));
+        history.add(record);
+        history.sort(Comparator.comparing(AcademicRecord::getAcademicYear));
+
+        recalculateAcademicProgression(student);
+        return repository.save(student);
+    }
+
+    private void recalculateAcademicProgression(Student student) {
+        // Règle CDC : Le statut "Suspendu" reste prioritaire
+        boolean isSuspended = student.getStatut() == StudentStatus.suspendu;
+
+        int year = 1;
+        StudentStatus computedStatus = StudentStatus.en_cours;
+
+        for (AcademicRecord rec : student.getHistorique()) {
+            if (rec.getAnnualResult() == AnnualResult.admis) {
+                if (year >= student.getProgramDurationYears()) {
+                    computedStatus = StudentStatus.diplome;
+                } else {
+                    year++;
+                    computedStatus = StudentStatus.en_cours;
+                }
+            } else if (rec.getAnnualResult() == AnnualResult.redoublant) {
+                computedStatus = StudentStatus.en_cours;
+            }
+        }
+
+        student.setCurrentYear(year);
+        if (!isSuspended) {
+            student.setStatut(computedStatus);
+        }
+    }
+
+    public Student toggleArchive(String id, boolean archived) {
+        Student student = getStudentById(id);
+        student.setArchived(archived);
+        return repository.save(student);
     }
 
     public Student addDocument(String id, StudentDocument doc) {
@@ -152,10 +252,10 @@ public class StudentService {
 
     public Map<String, Long> getStats() {
         return Map.of(
-                "total", repository.count(),
-                "actif", repository.countByStatut(StudentStatus.actif),
-                "suspendu", repository.countByStatut(StudentStatus.suspendu),
-                "diplome", repository.countByStatut(StudentStatus.diplome)
+                "total", repository.countByArchivedFalse(),
+                "en_cours", repository.countByStatutAndArchivedFalse(StudentStatus.en_cours),
+                "suspendu", repository.countByStatutAndArchivedFalse(StudentStatus.suspendu),
+                "diplome", repository.countByStatutAndArchivedFalse(StudentStatus.diplome)
         );
     }
 }

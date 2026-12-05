@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 class ApiConfig {
   /// Mettre à true pour consommer le backend Spring Boot en direct
   static const bool useOnlineBackend = true;
+  static bool forceOfflineMode = false;
+
+  static bool get isOnline => useOnlineBackend && !forceOfflineMode;
 
   /// Port du serveur Spring Boot (8081 pour éviter le conflit avec Oracle sur 8080)
   static const int port = 8081;

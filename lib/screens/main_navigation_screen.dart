@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
+import 'ai_assistant_screen.dart';
 import 'student_list_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -12,98 +13,128 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
-  String _selectedRole = 'Administrateur';
+  final String _selectedRole = 'Administrateur';
+  final ThemeController _themeController = ThemeController();
 
   final List<Map<String, dynamic>> _modules = [
     {
       'id': 1,
       'title': 'Gestion des étudiants',
-      'member': 'Membre 1 (Notre partie)',
+      'member': 'Youssef (Notre module)',
       'icon': Icons.people_alt_outlined,
       'activeIcon': Icons.people_alt,
       'isImplemented': true,
-      'badge': 'Complet & Actif',
-      'description': 'CRUD dossiers, inscriptions, affectation classes, fiches & historique',
+      'description':
+          'CRUD dossiers, matricule par type (ALTERNANT/INITIAL), calcul auto du statut, relevés & classement',
     },
     {
       'id': 2,
-      'title': 'Gestion des enseignants',
-      'member': 'Membre 2',
-      'icon': Icons.badge_outlined,
-      'activeIcon': Icons.badge,
-      'isImplemented': false,
-      'badge': 'Module Membre 2',
-      'description': 'Fiches enseignants, charges horaires, disponibilités & conflits',
+      'title': 'Assistant & Prédictions IA',
+      'member': 'Module IA Transverse',
+      'icon': Icons.auto_awesome_outlined,
+      'activeIcon': Icons.auto_awesome,
+      'isImplemented': true,
+      'description':
+          'Analyse prédictive de réussite, détection de décrochage et chat IA en langage naturel',
     },
     {
       'id': 3,
-      'title': 'Cours & Emploi du temps',
-      'member': 'Membre 3',
-      'icon': Icons.calendar_month_outlined,
-      'activeIcon': Icons.calendar_month,
+      'title': 'Gestion des enseignants',
+      'member': 'Chaima (Module 2)',
+      'icon': Icons.badge_outlined,
+      'activeIcon': Icons.badge,
       'isImplemented': false,
-      'badge': 'Module Membre 3',
-      'description': 'Matières, séances, plannings, salles & détection des chevauchements',
+      'description':
+          'Fiches enseignants, charges horaires, disponibilités & conflits',
     },
     {
       'id': 4,
-      'title': 'Notes & Absences',
-      'member': 'Membre 4',
-      'icon': Icons.fact_check_outlined,
-      'activeIcon': Icons.fact_check,
+      'title': 'Cours & Emploi du temps',
+      'member': 'Nour (Module 3)',
+      'icon': Icons.calendar_month_outlined,
+      'activeIcon': Icons.calendar_month,
       'isImplemented': false,
-      'badge': 'Module Membre 4',
-      'description': 'Évaluations, calcul des moyennes avec coefficients, relevés PDF & assiduité',
+      'description':
+          'Matières, séances, plannings, salles & détection des chevauchements',
     },
     {
       'id': 5,
+      'title': 'Notes & Absences',
+      'member': 'Nourhene (Module 4)',
+      'icon': Icons.fact_check_outlined,
+      'activeIcon': Icons.fact_check,
+      'isImplemented': false,
+      'description':
+          'Évaluations, calcul des moyennes, publication résultat annuel & assiduité',
+    },
+    {
+      'id': 6,
       'title': 'Admin & Statistiques',
-      'member': 'Membre 5',
+      'member': 'Amani (Module 5)',
       'icon': Icons.admin_panel_settings_outlined,
       'activeIcon': Icons.admin_panel_settings,
       'isImplemented': false,
-      'badge': 'Module Membre 5',
-      'description': 'Authentification, comptes, rôles, filières, tableau de bord & KPIs',
+      'description':
+          'Authentification JWT, comptes, rôles, filières (durée en années) & KPIs',
+    },
+    {
+      'id': 7,
+      'title': 'Réclamations',
+      'member': 'Amine (Module 6)',
+      'icon': Icons.support_agent_outlined,
+      'activeIcon': Icons.support_agent,
+      'isImplemented': false,
+      'description':
+          'Dépôt, suivi, affectation, priorité, réponses motivées & historique',
     },
   ];
 
   @override
   Widget build(BuildContext context) {
+    Widget currentBody;
+    if (_currentIndex == 0) {
+      currentBody = const StudentListScreen();
+    } else if (_currentIndex == 1) {
+      currentBody = const AiAssistantScreen();
+    } else {
+      currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
+    }
+
     return Scaffold(
       drawer: _buildAppDrawer(),
-      body: _currentIndex == 0
-          ? const StudentListScreen()
-          : _buildPartnerModulePlaceholder(_modules[_currentIndex]),
+      body: currentBody,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
+        selectedIndex: _currentIndex < 5 ? _currentIndex : 4,
         onDestinationSelected: (index) {
           setState(() => _currentIndex = index);
         },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.people_outline),
-            selectedIcon: Icon(Icons.people, color: AppTheme.primaryBlue),
+            selectedIcon: Icon(Icons.people, color: AppTheme.secondaryCyan),
             label: 'Étudiants',
           ),
           NavigationDestination(
+            icon: Icon(Icons.auto_awesome_outlined),
+            selectedIcon:
+                Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
+            label: 'IA',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.badge_outlined),
-            selectedIcon: Icon(Icons.badge, color: AppTheme.primaryBlue),
+            selectedIcon: Icon(Icons.badge, color: AppTheme.secondaryCyan),
             label: 'Enseignants',
           ),
           NavigationDestination(
             icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today, color: AppTheme.primaryBlue),
+            selectedIcon:
+                Icon(Icons.calendar_today, color: AppTheme.secondaryCyan),
             label: 'Planning',
           ),
           NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined),
-            selectedIcon: Icon(Icons.fact_check, color: AppTheme.primaryBlue),
-            label: 'Notes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard, color: AppTheme.primaryBlue),
-            label: 'Admin',
+            icon: Icon(Icons.apps_outlined),
+            selectedIcon: Icon(Icons.apps, color: AppTheme.secondaryCyan),
+            label: 'Modules',
           ),
         ],
       ),
@@ -129,7 +160,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 const UniManagerLogo(size: 46, isDarkBackground: true),
                 const SizedBox(height: 16),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(8),
@@ -137,7 +169,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.security, size: 14, color: AppTheme.secondaryCyan),
+                      const Icon(Icons.security,
+                          size: 14, color: AppTheme.secondaryCyan),
                       const SizedBox(width: 6),
                       Text(
                         'Rôle actuel : $_selectedRole',
@@ -153,13 +186,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
               children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mode Nuit',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  secondary: Icon(_themeController.isDarkMode
+                      ? Icons.dark_mode_rounded
+                      : Icons.light_mode_rounded),
+                  value: _themeController.isDarkMode,
+                  onChanged: (_) => _themeController.toggleTheme(),
+                ),
+                const Divider(),
+                const SizedBox(height: 6),
                 const Text(
-                  'RÉPARTITION DU PROJET (5 MODULES)',
+                  'RÉPARTITION DU PROJET (6 MEMBRES + IA)',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -174,33 +218,45 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   return Card(
                     elevation: 0,
                     margin: const EdgeInsets.only(bottom: 6),
-                    color: isSelected ? AppTheme.primaryBlue.withOpacity(0.08) : Colors.transparent,
+                    color: isSelected
+                        ? AppTheme.secondaryCyan.withOpacity(0.12)
+                        : Colors.transparent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                       side: BorderSide(
-                        color: isSelected ? AppTheme.primaryBlue : Colors.transparent,
+                        color: isSelected
+                            ? AppTheme.secondaryCyan
+                            : Colors.transparent,
                       ),
                     ),
                     child: ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 12),
                       leading: Icon(
                         isSelected ? m['activeIcon'] : m['icon'],
-                        color: isSelected ? AppTheme.primaryBlue : const Color(0xFF64748B),
+                        color: isSelected
+                            ? AppTheme.secondaryCyan
+                            : const Color(0xFF64748B),
                       ),
                       title: Text(
                         m['title'],
                         style: TextStyle(
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          color: isSelected ? AppTheme.primaryBlue : const Color(0xFF0F172A),
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.w500,
+                          color: isSelected ? AppTheme.secondaryCyan : null,
                         ),
                       ),
                       subtitle: Text(
                         m['member'],
                         style: TextStyle(
                           fontSize: 11,
-                          color: m['isImplemented'] ? AppTheme.statusActive : const Color(0xFF64748B),
-                          fontWeight: m['isImplemented'] ? FontWeight.bold : FontWeight.normal,
+                          color: m['isImplemented']
+                              ? AppTheme.statusActive
+                              : const Color(0xFF64748B),
+                          fontWeight: m['isImplemented']
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                         ),
                       ),
                       onTap: () {
@@ -213,12 +269,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ],
             ),
           ),
-          const Spacer(),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.info_outline, color: Color(0xFF64748B)),
-            title: const Text('Spécifications CDC', style: TextStyle(fontSize: 13)),
-            subtitle: const Text('Version 1.0 - Novembre 2026', style: TextStyle(fontSize: 11)),
+            title:
+                const Text('Spécifications CDC', style: TextStyle(fontSize: 13)),
+            subtitle: const Text('Version 1.3 - Décembre 2026',
+                style: TextStyle(fontSize: 11)),
             onTap: () => _showAboutModal(),
           ),
           const SizedBox(height: 10),
@@ -242,17 +299,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
             SizedBox(height: 8),
             Text(
-              'Projet académique Flutter / Dart découpé en 5 modules intégrés avec backend Spring Boot & MongoDB local.',
-              style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
+              'Projet académique Flutter / Dart découpé en 6 modules intégrés (+ Module IA) avec backend Spring Boot & MongoDB.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
             SizedBox(height: 12),
             Text(
-              'Module sélectionné et généré :',
+              'Modules implémentés :',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             Text(
-              '• Module 1 : Gestion des étudiants (Membre 1)',
-              style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold, fontSize: 13),
+              '• Module 1 : Gestion des étudiants (Youssef)\n• Module IA : Prédictions & Assistant',
+              style: TextStyle(
+                  color: AppTheme.secondaryCyan,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13),
             ),
           ],
         ),
@@ -283,17 +343,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   color: AppTheme.secondaryCyan.withOpacity(0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(module['icon'], size: 56, color: AppTheme.secondaryCyan),
+                child: Icon(module['icon'],
+                    size: 56, color: AppTheme.secondaryCyan),
               ),
               const SizedBox(height: 24),
               Text(
                 module['title'],
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                style:
+                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(20),

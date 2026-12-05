@@ -1,12 +1,44 @@
+enum StudentType {
+  alternant,
+  initial;
+
+  String get label {
+    switch (this) {
+      case StudentType.alternant:
+        return 'Alternant';
+      case StudentType.initial:
+        return 'Formation initiale';
+    }
+  }
+
+  String get shortTag {
+    switch (this) {
+      case StudentType.alternant:
+        return 'ALT';
+      case StudentType.initial:
+        return 'INIT';
+    }
+  }
+
+  String get matriculePrefix {
+    switch (this) {
+      case StudentType.alternant:
+        return 'ALTERNANT';
+      case StudentType.initial:
+        return 'INITIAL';
+    }
+  }
+}
+
 enum StudentStatus {
-  actif,
+  en_cours,
   suspendu,
   diplome;
 
   String get label {
     switch (this) {
-      case StudentStatus.actif:
-        return 'Actif';
+      case StudentStatus.en_cours:
+        return 'En cours';
       case StudentStatus.suspendu:
         return 'Suspendu';
       case StudentStatus.diplome:
@@ -15,10 +47,55 @@ enum StudentStatus {
   }
 }
 
+enum AnnualResult {
+  en_attente,
+  admis,
+  redoublant;
+
+  String get label {
+    switch (this) {
+      case AnnualResult.en_attente:
+        return 'En attente';
+      case AnnualResult.admis:
+        return 'Admis';
+      case AnnualResult.redoublant:
+        return 'Redoublant';
+    }
+  }
+}
+
+class SubjectGrade {
+  final String subjectCode;
+  final String subjectName;
+  final double coefficient;
+  final double grade;
+
+  SubjectGrade({
+    required this.subjectCode,
+    required this.subjectName,
+    required this.coefficient,
+    required this.grade,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'subjectCode': subjectCode,
+        'subjectName': subjectName,
+        'coefficient': coefficient,
+        'grade': grade,
+      };
+
+  factory SubjectGrade.fromMap(Map<String, dynamic> map) => SubjectGrade(
+        subjectCode: map['subjectCode'] ?? '',
+        subjectName: map['subjectName'] ?? '',
+        coefficient: (map['coefficient'] as num?)?.toDouble() ?? 1.0,
+        grade: (map['grade'] as num?)?.toDouble() ?? 0.0,
+      );
+}
+
 class StudentDocument {
   final String id;
   final String title;
-  final String category; // 'Identité', 'Baccalauréat', 'Attestation', 'Médical'
+  final String category; // 'Identité', 'Baccalauréat', 'Attestation', 'Médical', 'Administratif'
   final String fileName;
   final DateTime uploadDate;
   final bool isVerified;
@@ -33,72 +110,104 @@ class StudentDocument {
   });
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'title': title,
-    'category': category,
-    'file_name': fileName,
-    'upload_date': uploadDate.toIso8601String(),
-    'is_verified': isVerified,
-  };
+        'id': id,
+        'title': title,
+        'category': category,
+        'fileName': fileName,
+        'uploadDate': uploadDate.toIso8601String(),
+        'verified': isVerified,
+      };
 
   factory StudentDocument.fromMap(Map<String, dynamic> map) => StudentDocument(
-    id: map['id'],
-    title: map['title'],
-    category: map['category'],
-    fileName: map['file_name'],
-    uploadDate: DateTime.parse(map['upload_date']),
-    isVerified: map['is_verified'] ?? false,
-  );
+        id: map['id'] ?? '',
+        title: map['title'] ?? '',
+        category: map['category'] ?? '',
+        fileName: map['fileName'] ?? map['file_name'] ?? '',
+        uploadDate: DateTime.parse(map['uploadDate'] ?? map['upload_date']),
+        isVerified: map['verified'] ?? map['is_verified'] ?? true,
+      );
 }
 
 class AcademicYearRecord {
   final String academicYear; // e.g. "2024-2025"
-  final String level; // "L2"
-  final String className; // "L2 INFO-B"
-  final double average; // e.g. 14.85
-  final String mention; // "Bien"
-  final String decision; // "Admis", "Ajourné"
+  final int yearNumber; // 1, 2, 3...
+  final String level; // "Licence 2"
+  final String className; // "L2 INFO-A"
+  final double average; // e.g. 16.20
+  final int? rank; // e.g. 1
+  final int? totalStudents; // e.g. 38
+  final AnnualResult annualResult;
+  final String mention; // "Très Bien"
+  final String decision; // "Admis"
+  final List<SubjectGrade> grades;
 
   AcademicYearRecord({
     required this.academicYear,
+    this.yearNumber = 1,
     required this.level,
     required this.className,
     required this.average,
+    this.rank,
+    this.totalStudents,
+    this.annualResult = AnnualResult.admis,
     required this.mention,
     required this.decision,
+    this.grades = const [],
   });
 
   Map<String, dynamic> toMap() => {
-    'academic_year': academicYear,
-    'level': level,
-    'class_name': className,
-    'average': average,
-    'mention': mention,
-    'decision': decision,
-  };
+        'academicYear': academicYear,
+        'yearNumber': yearNumber,
+        'level': level,
+        'className': className,
+        'average': average,
+        'rank': rank,
+        'totalStudents': totalStudents,
+        'annualResult': annualResult.name,
+        'mention': mention,
+        'decision': decision,
+        'grades': grades.map((g) => g.toMap()).toList(),
+      };
 
   factory AcademicYearRecord.fromMap(Map<String, dynamic> map) => AcademicYearRecord(
-    academicYear: map['academic_year'],
-    level: map['level'],
-    className: map['class_name'],
-    average: (map['average'] as num).toDouble(),
-    mention: map['mention'],
-    decision: map['decision'],
-  );
+        academicYear: map['academicYear'] ?? map['academic_year'] ?? '',
+        yearNumber: map['yearNumber'] ?? 1,
+        level: map['level'] ?? '',
+        className: map['className'] ?? map['class_name'] ?? '',
+        average: (map['average'] as num?)?.toDouble() ?? 0.0,
+        rank: map['rank'],
+        totalStudents: map['totalStudents'],
+        annualResult: AnnualResult.values.firstWhere(
+          (r) => r.name == map['annualResult'],
+          orElse: () => AnnualResult.admis,
+        ),
+        mention: map['mention'] ?? '',
+        decision: map['decision'] ?? '',
+        grades: (map['grades'] as List<dynamic>?)
+                ?.map((g) => SubjectGrade.fromMap(g))
+                .toList() ??
+            [],
+      );
 }
 
 class Student {
-  final String id;
-  final String matricule; // Unique (ex: ETU-2026-0101)
+  final String id; // Identifiant technique immuable
+  final String matricule; // Format TYPE-ANNÉE-NUMÉRO (ex: ALTERNANT-2026-0001)
+  final StudentType studentType;
+  final List<String> matriculeHistory;
   final String nom;
   final String prenom;
   final DateTime dateNaissance;
   final String email; // Unique parmi les comptes actifs
   final String telephone;
   final String filiere; // e.g. "Génie Logiciel"
-  final String niveau; // e.g. "Licence 3"
-  final String classe; // e.g. "L3 INFO-A"
+  final String niveau; // e.g. "Licence 3 (L3)"
+  final String classe; // e.g. "L3-GL-A"
+  final int currentYear;
+  final int programDurationYears; // Licence: 3, Mastère: 2
   final StudentStatus statut;
+  final bool isArchived;
+  final String? avatarFileId;
   final String? avatarUrl;
   final String genre; // 'M' ou 'F'
   final String adresse;
@@ -109,6 +218,8 @@ class Student {
   Student({
     required this.id,
     required this.matricule,
+    this.studentType = StudentType.initial,
+    this.matriculeHistory = const [],
     required this.nom,
     required this.prenom,
     required this.dateNaissance,
@@ -117,7 +228,11 @@ class Student {
     required this.filiere,
     required this.niveau,
     required this.classe,
+    this.currentYear = 1,
+    this.programDurationYears = 3,
     required this.statut,
+    this.isArchived = false,
+    this.avatarFileId,
     this.avatarUrl,
     this.genre = 'M',
     this.adresse = 'Campus Universitaire',
@@ -128,9 +243,14 @@ class Student {
 
   String get nomComplet => '$prenom $nom';
 
+  double? get latestAverage =>
+      historique.isEmpty ? null : historique.last.average;
+
   Student copyWith({
     String? id,
     String? matricule,
+    StudentType? studentType,
+    List<String>? matriculeHistory,
     String? nom,
     String? prenom,
     DateTime? dateNaissance,
@@ -139,7 +259,11 @@ class Student {
     String? filiere,
     String? niveau,
     String? classe,
+    int? currentYear,
+    int? programDurationYears,
     StudentStatus? statut,
+    bool? isArchived,
+    String? avatarFileId,
     String? avatarUrl,
     String? genre,
     String? adresse,
@@ -149,6 +273,8 @@ class Student {
     return Student(
       id: id ?? this.id,
       matricule: matricule ?? this.matricule,
+      studentType: studentType ?? this.studentType,
+      matriculeHistory: matriculeHistory ?? this.matriculeHistory,
       nom: nom ?? this.nom,
       prenom: prenom ?? this.prenom,
       dateNaissance: dateNaissance ?? this.dateNaissance,
@@ -157,7 +283,11 @@ class Student {
       filiere: filiere ?? this.filiere,
       niveau: niveau ?? this.niveau,
       classe: classe ?? this.classe,
+      currentYear: currentYear ?? this.currentYear,
+      programDurationYears: programDurationYears ?? this.programDurationYears,
       statut: statut ?? this.statut,
+      isArchived: isArchived ?? this.isArchived,
+      avatarFileId: avatarFileId ?? this.avatarFileId,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       genre: genre ?? this.genre,
       adresse: adresse ?? this.adresse,
@@ -166,53 +296,4 @@ class Student {
       dateCreation: dateCreation,
     );
   }
-
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'matricule': matricule,
-    'nom': nom,
-    'prenom': prenom,
-    'date_naissance': dateNaissance.toIso8601String(),
-    'email': email,
-    'telephone': telephone,
-    'filiere': filiere,
-    'niveau': niveau,
-    'classe': classe,
-    'statut': statut.name,
-    'avatar_url': avatarUrl,
-    'genre': genre,
-    'adresse': adresse,
-    'documents': documents.map((d) => d.toMap()).toList(),
-    'historique': historique.map((h) => h.toMap()).toList(),
-    'created_at': dateCreation.toIso8601String(),
-  };
-
-  factory Student.fromMap(Map<String, dynamic> map) => Student(
-    id: map['id'],
-    matricule: map['matricule'],
-    nom: map['nom'],
-    prenom: map['prenom'],
-    dateNaissance: DateTime.parse(map['date_naissance']),
-    email: map['email'],
-    telephone: map['telephone'],
-    filiere: map['filiere'],
-    niveau: map['niveau'],
-    classe: map['classe'],
-    statut: StudentStatus.values.firstWhere(
-      (s) => s.name == map['statut'],
-      orElse: () => StudentStatus.actif,
-    ),
-    avatarUrl: map['avatar_url'],
-    genre: map['genre'] ?? 'M',
-    adresse: map['adresse'] ?? '',
-    documents: (map['documents'] as List<dynamic>?)
-            ?.map((d) => StudentDocument.fromMap(d))
-            .toList() ??
-        [],
-    historique: (map['historique'] as List<dynamic>?)
-            ?.map((h) => AcademicYearRecord.fromMap(h))
-            .toList() ??
-        [],
-    dateCreation: DateTime.parse(map['created_at']),
-  );
 }

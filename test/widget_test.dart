@@ -1,18 +1,125 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
+import 'package:unimanager/models/student_model.dart';
+import 'package:unimanager/services/api_config.dart';
+import 'package:unimanager/services/student_repository.dart';
+import 'package:unimanager/theme/app_theme.dart';
 import 'package:unimanager/widgets/app_logo.dart';
 
 void main() {
-  testWidgets('App smoke test - verifies launch and logo display', (WidgetTester tester) async {
+  setUpAll(() {
+    ApiConfig.forceOfflineMode = true;
+  });
+  testWidgets('App smoke test - verifies launch, logo, and theme toggle',
+      (WidgetTester tester) async {
     await tester.pumpWidget(const UniManagerApp());
     expect(find.byType(UniManagerApp), findsOneWidget);
     expect(find.byType(UniManagerLogo), findsOneWidget);
 
-    // Écoulement du timer de Splash
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    // Vérifie qu'on arrive sur l'écran des étudiants
     expect(find.text('Gestion des Étudiants'), findsOneWidget);
+
+    // Test Mode Jour / Nuit
+    final themeCtrl = ThemeController();
+    expect(themeCtrl.isDarkMode, isFalse);
+    themeCtrl.toggleTheme();
+    expect(themeCtrl.isDarkMode, isTrue);
+    await tester.pump();
+    themeCtrl.setThemeMode(ThemeMode.light);
+  });
+
+  test('CDC v1.3 rules - matricule prefix, type change history, and auto status',
+      () async {
+    final repo = StudentRepository();
+
+    // 1. Génération matricule ALTERNANT / INITIAL
+    final altMat = repo.generateNextMatricule(StudentType.alternant);
+    final initMat = repo.generateNextMatricule(StudentType.initial);
+    expect(altMat.startsWith('ALTERNANT-'), isTrue);
+    expect(initMat.startsWith('INITIAL-'), isTrue);
+
+    // 2. Interdiction de saisir manuellement le statut Diplômé
+    final invalidStudent = Student(
+      id: 'std_test_invalid',
+      matricule: '',
+      studentType: StudentType.initial,
+      nom: 'Test',
+      prenom: 'Manual',
+      dateNaissance: DateTime(2003, 1, 1),
+      email: 'manual.diplome@unimanager.edu',
+      telephone: '0600000000',
+      filiere: 'Génie Logiciel',
+      niveau: 'Licence 3 (L3)',
+      classe: 'L3-GL-A',
+      statut: StudentStatus.diplome,
+    );
+    expect(
+      () => repo.addStudent(invalidStudent),
+      throwsA(isA<Exception>()),
+    );
+
+    // 3. Calcul automatique : Admis dernière année -> Diplômé
+    final masterStudent = Student(
+      id: 'std_test_master',
+      matricule: '',
+      studentType: StudentType.alternant,
+      nom: 'Test',
+      prenom: 'Master',
+      dateNaissance: DateTime(2001, 5, 5),
+      email: 'test.master@unimanager.edu',
+      telephone: '0611111111',
+      filiere: 'Cybersécurité',
+      niveau: 'Mastère 1 (M1)',
+      classe: 'M1-CYBER',
+      currentYear: 1,
+      programDurationYears: 2,
+      statut: StudentStatus.en_cours,
+    );
+    await repo.addStudent(masterStudent);
+    final added = repo.getById('std_test_master')!;
+    expect(added.matricule.startsWith('ALTERNANT-'), isTrue);
+
+    // Année 1 Admis -> Année 2 En cours
+    await repo.applyAnnualResult(
+      added.id,
+      AcademicYearRecord(
+        academicYear: '2024-2025',
+        yearNumber: 1,
+        level: 'Mastère 1',
+        className: 'M1-CYBER',
+        average: 14.0,
+        rank: 5,
+        totalStudents: 30,
+        annualResult: AnnualResult.admis,
+        mention: 'Bien',
+        decision: 'Admis',
+      ),
+    );
+    expect(repo.getById(added.id)!.currentYear, equals(2));
+    expect(repo.getById(added.id)!.statut, equals(StudentStatus.en_cours));
+
+    // Année 2 Admis -> Diplômé automatiquement
+    await repo.applyAnnualResult(
+      added.id,
+      AcademicYearRecord(
+        academicYear: '2025-2026',
+        yearNumber: 2,
+        level: 'Mastère 2',
+        className: 'M2-CYBER',
+        average: 15.5,
+        rank: 2,
+        totalStudents: 30,
+        annualResult: AnnualResult.admis,
+        mention: 'Bien',
+        decision: 'Diplômé',
+      ),
+    );
+    expect(repo.getById(added.id)!.statut, equals(StudentStatus.diplome));
+
+    // Nettoyage
+    await repo.deleteStudent(added.id);
   });
 }
