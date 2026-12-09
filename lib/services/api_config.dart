@@ -11,10 +11,17 @@ class ApiConfig {
   /// Port du serveur Spring Boot (8081 pour éviter le conflit avec Oracle sur 8080)
   static const int port = 8081;
 
+  /// Pour tester sur un téléphone physique en Wi-Fi, mettez l'IP locale du PC (ex: '10.179.173.173')
+  static const String customHostIp = '';
+
   /// URL de base adaptée automatiquement à la plateforme :
+  /// - Téléphone physique (Wi-Fi) : customHostIp si renseigné
   /// - Émulateur Android : 10.0.2.2
   /// - Web / Windows / iOS : localhost
   static String get baseUrl {
+    if (customHostIp.isNotEmpty) {
+      return 'http://$customHostIp:$port/api';
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:$port/api';
     }
