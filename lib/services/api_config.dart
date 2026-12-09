@@ -22,7 +22,11 @@ class ApiConfig {
     if (customHostIp.isNotEmpty) {
       return 'http://$customHostIp:$port/api';
     }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (kIsWeb) {
+      final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
+      return 'http://$host:$port/api';
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:$port/api';
     }
     return 'http://localhost:$port/api';
