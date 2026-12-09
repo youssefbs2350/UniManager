@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 enum StudentType {
   alternant,
   initial;
@@ -97,6 +99,7 @@ class StudentDocument {
   final String title;
   final String category; // 'Identité', 'Baccalauréat', 'Attestation', 'Médical', 'Administratif'
   final String fileName;
+  final String? fileId; // ID GridFS MongoDB
   final DateTime uploadDate;
   final bool isVerified;
 
@@ -105,6 +108,7 @@ class StudentDocument {
     required this.title,
     required this.category,
     required this.fileName,
+    this.fileId,
     required this.uploadDate,
     this.isVerified = true,
   });
@@ -114,6 +118,7 @@ class StudentDocument {
         'title': title,
         'category': category,
         'fileName': fileName,
+        if (fileId != null) 'fileId': fileId,
         'uploadDate': uploadDate.toIso8601String(),
         'verified': isVerified,
       };
@@ -123,6 +128,7 @@ class StudentDocument {
         title: map['title'] ?? '',
         category: map['category'] ?? '',
         fileName: map['fileName'] ?? map['file_name'] ?? '',
+        fileId: map['fileId'],
         uploadDate: DateTime.parse(map['uploadDate'] ?? map['upload_date']),
         isVerified: map['verified'] ?? map['is_verified'] ?? true,
       );
@@ -210,6 +216,7 @@ class Student {
   final bool isArchived;
   final String? avatarFileId;
   final String? avatarUrl;
+  final Uint8List? avatarBytes;
   final String genre; // 'M' ou 'F'
   final String adresse;
   final List<StudentDocument> documents;
@@ -236,6 +243,7 @@ class Student {
     this.isArchived = false,
     this.avatarFileId,
     this.avatarUrl,
+    this.avatarBytes,
     this.genre = 'M',
     this.adresse = 'Campus Universitaire',
     this.documents = const [],
@@ -349,6 +357,7 @@ class Student {
     bool? isArchived,
     String? avatarFileId,
     String? avatarUrl,
+    Uint8List? avatarBytes,
     String? genre,
     String? adresse,
     List<StudentDocument>? documents,
@@ -374,6 +383,7 @@ class Student {
       isArchived: isArchived ?? this.isArchived,
       avatarFileId: avatarFileId ?? this.avatarFileId,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      avatarBytes: avatarBytes ?? this.avatarBytes,
       genre: genre ?? this.genre,
       adresse: adresse ?? this.adresse,
       documents: documents ?? this.documents,

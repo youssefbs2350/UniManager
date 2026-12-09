@@ -7,6 +7,7 @@ public class StudentDocument {
     private String title;
     private String category;
     private String fileName;
+    private String fileId; // ID GridFS MongoDB
     private Instant uploadDate;
     private boolean verified;
 
@@ -35,6 +36,9 @@ public class StudentDocument {
 
     public String getFileName() { return fileName; }
     public void setFileName(String fileName) { this.fileName = fileName; }
+
+    public String getFileId() { return fileId; }
+    public void setFileId(String fileId) { this.fileId = fileId; }
 
     public Instant getUploadDate() { return uploadDate; }
     public void setUploadDate(Instant uploadDate) { this.uploadDate = uploadDate; }

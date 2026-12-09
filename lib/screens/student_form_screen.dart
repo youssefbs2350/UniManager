@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../models/student_model.dart';
+import '../services/api_config.dart';
 import '../services/student_repository.dart';
 import '../theme/app_theme.dart';
 
@@ -31,6 +34,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   String? _selectedClasse;
   StudentStatus _selectedStatus = StudentStatus.en_cours;
   String _selectedGenre = 'M';
+  Uint8List? _pickedAvatarBytes;
+  String? _pickedAvatarName;
 
   bool get isEditing => widget.studentToEdit != null;
 
@@ -150,6 +155,10 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       adresse: _adresseController.text.trim().isEmpty
           ? 'Campus Universitaire'
           : _adresseController.text.trim(),
+      avatarFileId: isEditing ? widget.studentToEdit!.avatarFileId : null,
+      avatarUrl: isEditing ? widget.studentToEdit!.avatarUrl : null,
+      avatarBytes: _pickedAvatarBytes ??
+          (isEditing ? widget.studentToEdit!.avatarBytes : null),
       documents: isEditing ? widget.studentToEdit!.documents : [],
       historique: isEditing ? widget.studentToEdit!.historique : [],
     );
@@ -159,6 +168,10 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         await _repo.updateStudent(newStudent);
       } else {
         await _repo.addStudent(newStudent);
+      }
+      if (_pickedAvatarBytes != null && _pickedAvatarName != null) {
+        await _repo.uploadAvatar(
+            newStudent.id, _pickedAvatarBytes!, _pickedAvatarName!);
       }
 
       if (mounted) {
@@ -233,6 +246,69 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Center(
+              child: Column(
+                children: [
+                  Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 42,
+                        backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
+                        backgroundImage: _pickedAvatarBytes != null
+                            ? MemoryImage(_pickedAvatarBytes!)
+                            : (isEditing &&
+                                    widget.studentToEdit!.avatarFileId != null
+                                ? NetworkImage(
+                                    '${ApiConfig.baseUrl}/files/${widget.studentToEdit!.avatarFileId}')
+                                : null) as ImageProvider?,
+                        child: _pickedAvatarBytes == null &&
+                                (!isEditing ||
+                                    widget.studentToEdit!.avatarFileId == null)
+                            ? const Icon(Icons.person_rounded,
+                                size: 42, color: AppTheme.secondaryCyan)
+                            : null,
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: InkWell(
+                          onTap: () async {
+                            final res = await FilePicker.platform.pickFiles(
+                              type: FileType.image,
+                              withData: true,
+                            );
+                            if (res != null &&
+                                res.files.isNotEmpty &&
+                                res.files.first.bytes != null) {
+                              setState(() {
+                                _pickedAvatarBytes = res.files.first.bytes;
+                                _pickedAvatarName = res.files.first.name;
+                              });
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: AppTheme.primaryBlue,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.camera_alt_rounded,
+                                size: 16, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _pickedAvatarName ?? 'Photo de profil (optionnelle)',
+                    style: const TextStyle(
+                        fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
             _buildSectionHeader('Type & Matricule (CDC)', Icons.badge_outlined),
             const SizedBox(height: 12),
             DropdownButtonFormField<StudentType>(

@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/student_model.dart';
 import '../services/student_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/custom_chips.dart';
+import '../widgets/student_avatar.dart';
 import 'student_form_screen.dart';
 
 class StudentDetailScreen extends StatefulWidget {
@@ -436,22 +439,38 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              CircleAvatar(
-                                radius: 40,
-                                backgroundColor: Colors.white,
-                                child: CircleAvatar(
-                                  radius: 37,
-                                  backgroundColor:
-                                      AppTheme.secondaryCyan.withOpacity(0.2),
-                                  child: Text(
-                                    student.initials,
-                                    style: const TextStyle(
+                              Stack(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 40,
+                                    backgroundColor: Colors.white,
+                                    child: StudentAvatar(
+                                      student: student,
+                                      radius: 37,
                                       fontSize: 26,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppTheme.primaryBlue,
+                                      textColor: AppTheme.primaryBlue,
                                     ),
                                   ),
-                                ),
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: InkWell(
+                                      onTap: () => _pickAndUploadAvatar(student),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: const BoxDecoration(
+                                          color: AppTheme.secondaryCyan,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.camera_alt_rounded,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 10),
                               Text(
@@ -1090,9 +1109,33 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
     );
   }
 
+  Future<void> _pickAndUploadAvatar(Student student) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+
+    final file = result.files.first;
+    if (file.bytes == null) return;
+
+    await _repo.uploadAvatar(student.id, file.bytes!, file.name);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Photo de profil téléversée avec succès'),
+          backgroundColor: AppTheme.statusActive,
+        ),
+      );
+    }
+  }
+
   void _showUploadDocumentDialog(Student student) {
     final titleController = TextEditingController();
     String category = 'Identité';
+    Uint8List? pickedBytes;
+    String? pickedFileName;
+    bool isUploading = false;
 
     showDialog(
       context: context,
@@ -1101,11 +1144,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
           title: const Text('Téléverser un document'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
                 controller: titleController,
                 decoration: const InputDecoration(
-                  labelText: 'Titre du document',
+                  labelText: 'Titre du document *',
                   hintText: 'Ex: Attestation de scolarité',
                 ),
               ),
@@ -1127,36 +1171,88 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                   if (val != null) setDialogState(() => category = val);
                 },
               ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.attach_file_rounded),
+                label: Text(
+                  pickedFileName ?? 'Choisir un fichier (PDF, Image...)',
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onPressed: () async {
+                  final res = await FilePicker.platform.pickFiles(
+                    type: FileType.custom,
+                    allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'doc', 'docx'],
+                    withData: true,
+                  );
+                  if (res != null && res.files.isNotEmpty) {
+                    final f = res.files.first;
+                    if (f.bytes != null) {
+                      setDialogState(() {
+                        pickedBytes = f.bytes;
+                        pickedFileName = f.name;
+                        if (titleController.text.trim().isEmpty) {
+                          titleController.text = f.name.split('.').first;
+                        }
+                      });
+                    }
+                  }
+                },
+              ),
+              if (pickedBytes != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Fichier prêt : ${(pickedBytes!.length / 1024).toStringAsFixed(1)} Ko',
+                    style: const TextStyle(
+                        fontSize: 11.5, color: AppTheme.statusActive),
+                  ),
+                ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: isUploading ? null : () => Navigator.pop(ctx),
               child: const Text('Annuler'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                if (titleController.text.trim().isEmpty) return;
-                final newDoc = StudentDocument(
-                  id: 'doc_${DateTime.now().millisecondsSinceEpoch}',
-                  title: titleController.text.trim(),
-                  category: category,
-                  fileName:
-                      '${titleController.text.trim().toLowerCase().replaceAll(' ', '_')}.pdf',
-                  uploadDate: DateTime.now(),
-                  isVerified: true,
-                );
-                final updatedList =
-                    List<StudentDocument>.from(student.documents)..add(newDoc);
-                final nav = Navigator.of(ctx);
-                final messenger = ScaffoldMessenger.of(context);
-                await _repo.updateStudent(student.copyWith(documents: updatedList));
-                nav.pop();
-                messenger.showSnackBar(
-                  const SnackBar(content: Text('Document téléversé avec succès')),
-                );
-              },
-              child: const Text('Téléverser'),
+              onPressed: isUploading
+                  ? null
+                  : () async {
+                      if (titleController.text.trim().isEmpty ||
+                          pickedBytes == null ||
+                          pickedFileName == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text(
+                                  'Veuillez saisir un titre et sélectionner un fichier.')),
+                        );
+                        return;
+                      }
+                      setDialogState(() => isUploading = true);
+                      final nav = Navigator.of(ctx);
+                      final messenger = ScaffoldMessenger.of(context);
+                      await _repo.uploadDocument(
+                        student.id,
+                        title: titleController.text.trim(),
+                        category: category,
+                        bytes: pickedBytes!,
+                        fileName: pickedFileName!,
+                      );
+                      nav.pop();
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('Document téléversé avec succès'),
+                          backgroundColor: AppTheme.statusActive,
+                        ),
+                      );
+                    },
+              child: isUploading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Téléverser'),
             ),
           ],
         ),

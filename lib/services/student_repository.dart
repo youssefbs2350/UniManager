@@ -394,6 +394,85 @@ class StudentRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> uploadAvatar(
+      String studentId, Uint8List bytes, String fileName) async {
+    final index = _students.indexWhere((s) => s.id == studentId);
+    if (index == -1) return;
+
+    String? fileId;
+    if (ApiConfig.isOnline) {
+      try {
+        final uploaded = await _api.uploadFileBytes(
+          bytes: bytes,
+          fileName: fileName,
+          studentId: studentId,
+          category: 'avatar',
+        );
+        fileId = uploaded['fileId'];
+      } catch (e) {
+        debugPrint('Upload photo local (API indisponible) : $e');
+      }
+    }
+
+    var updated = _students[index].copyWith(
+      avatarFileId: fileId,
+      avatarBytes: bytes,
+    );
+    await updateStudent(updated);
+  }
+
+  Future<void> uploadDocument(
+    String studentId, {
+    required String title,
+    required String category,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final index = _students.indexWhere((s) => s.id == studentId);
+    if (index == -1) return;
+
+    String? fileId;
+    if (ApiConfig.isOnline) {
+      try {
+        final uploaded = await _api.uploadFileBytes(
+          bytes: bytes,
+          fileName: fileName,
+          studentId: studentId,
+          category: category,
+        );
+        fileId = uploaded['fileId'];
+      } catch (e) {
+        debugPrint('Upload document local (API indisponible) : $e');
+      }
+    }
+
+    final newDoc = StudentDocument(
+      id: 'doc_${DateTime.now().millisecondsSinceEpoch}',
+      title: title,
+      category: category,
+      fileName: fileName,
+      fileId: fileId,
+      uploadDate: DateTime.now(),
+      isVerified: true,
+    );
+
+    if (ApiConfig.isOnline) {
+      try {
+        final remoteStudent = await _api.addDocument(studentId, newDoc);
+        _students[index] = remoteStudent;
+        notifyListeners();
+        return;
+      } catch (e) {
+        debugPrint('Ajout document local (API indisponible) : $e');
+      }
+    }
+
+    final updatedList = List<StudentDocument>.from(_students[index].documents)
+      ..add(newDoc);
+    _students[index] = _students[index].copyWith(documents: updatedList);
+    notifyListeners();
+  }
+
   Future<void> deleteStudent(String id) async {
     if (ApiConfig.isOnline) {
       try {

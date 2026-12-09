@@ -4,6 +4,7 @@ import '../services/student_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/custom_chips.dart';
 import '../widgets/stat_card.dart';
+import '../widgets/student_avatar.dart';
 import 'student_detail_screen.dart';
 import 'student_form_screen.dart';
 
@@ -445,18 +446,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 26,
-                    backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
-                    child: Text(
-                      student.initials,
-                      style: TextStyle(
-                        color: isDark ? AppTheme.secondaryCyan : AppTheme.primaryBlue,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
+                  StudentAvatar(student: student, radius: 26, fontSize: 16),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

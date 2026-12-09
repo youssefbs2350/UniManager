@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/student_model.dart';
 import 'api_config.dart';
@@ -110,6 +111,54 @@ class StudentApiService {
           uri,
           headers: ApiConfig.headers,
           body: jsonEncode(record.toMap()),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    } else {
+      throw ApiBusinessException(_extractError(response.body, response.statusCode));
+    }
+  }
+
+  Future<Map<String, String>> uploadFileBytes({
+    required Uint8List bytes,
+    required String fileName,
+    String? studentId,
+    String category = 'document',
+  }) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/files/upload');
+    final request = http.MultipartRequest('POST', uri);
+    if (studentId != null) {
+      request.fields['studentId'] = studentId;
+    }
+    request.fields['category'] = category;
+    request.files.add(http.MultipartFile.fromBytes(
+      'file',
+      bytes,
+      filename: fileName,
+    ));
+
+    final streamed = await request.send().timeout(const Duration(seconds: 15));
+    final body = await streamed.stream.bytesToString();
+    if (streamed.statusCode >= 200 && streamed.statusCode < 300) {
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      return {
+        'fileId': decoded['fileId']?.toString() ?? '',
+        'fileName': decoded['fileName']?.toString() ?? fileName,
+      };
+    } else {
+      throw ApiBusinessException(_extractError(body, streamed.statusCode));
+    }
+  }
+
+  Future<Student> addDocument(String studentId, StudentDocument doc) async {
+    final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$studentId/documents');
+    final response = await http
+        .post(
+          uri,
+          headers: ApiConfig.headers,
+          body: jsonEncode(doc.toMap()),
         )
         .timeout(const Duration(seconds: 5));
 
