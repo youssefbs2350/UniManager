@@ -360,7 +360,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                     ),
                     PopupMenuButton<String>(
                       onSelected: (val) async {
-                        if (val == 'status') {
+                        if (val == 'photo') {
+                          await _pickAndUploadAvatar(student);
+                        } else if (val == 'status') {
                           _showChangeStatusDialog(student);
                         } else if (val == 'archive') {
                           final messenger = ScaffoldMessenger.of(context);
@@ -379,6 +381,16 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                         }
                       },
                       itemBuilder: (ctx) => [
+                        const PopupMenuItem(
+                          value: 'photo',
+                          child: Row(
+                            children: [
+                              Icon(Icons.camera_alt_outlined, size: 20),
+                              SizedBox(width: 10),
+                              Text('Changer la photo de profil'),
+                            ],
+                          ),
+                        ),
                         const PopupMenuItem(
                           value: 'status',
                           child: Row(
@@ -1008,102 +1020,100 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
   }
 
   Widget _buildDocumentsTab(Student student) {
-    final Widget content = student.documents.isEmpty
-        ? Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.folder_open_outlined,
-                    size: 56, color: Colors.grey.shade400),
-                const SizedBox(height: 12),
-                const Text(
-                  'Aucun document administratif',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF64748B)),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Appuyez sur "Ajouter" pour téléverser une pièce (MongoDB GridFS).',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                ),
-              ],
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.upload_file),
+              label: const Text('Téléverser un document universitaire'),
+              onPressed: () => _showUploadDocumentDialog(student),
             ),
-          )
-        : ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-            itemCount: student.documents.length,
-            itemBuilder: (context, index) {
-              final doc = student.documents[index];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.picture_as_pdf,
-                        color: Colors.red, size: 24),
-                  ),
-                  title: Text(
-                    doc.title,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        ),
+        Expanded(
+          child: student.documents.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const SizedBox(height: 4),
-                      Text(
-                        '${doc.fileName} • ${doc.category}',
-                        style: const TextStyle(
-                            fontSize: 12, color: Color(0xFF64748B)),
+                      Icon(Icons.folder_open_outlined,
+                          size: 56, color: Colors.grey.shade400),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Aucun document administratif',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF64748B)),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Déposé le ${doc.uploadDate.day}/${doc.uploadDate.month}/${doc.uploadDate.year}',
-                        style: const TextStyle(
-                            fontSize: 11, color: Color(0xFF94A3B8)),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Utilisez le bouton ci-dessus pour téléverser une pièce (PDF, Image).',
+                        style:
+                            TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                       ),
                     ],
                   ),
-                  trailing: doc.isVerified
-                      ? const Tooltip(
-                          message: 'Document vérifié et validé',
-                          child:
-                              Icon(Icons.verified, color: Colors.teal, size: 22),
-                        )
-                      : const Tooltip(
-                          message: 'En cours de validation',
-                          child: Icon(Icons.pending,
-                              color: Colors.amber, size: 22),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  itemCount: student.documents.length,
+                  itemBuilder: (context, index) {
+                    final doc = student.documents[index];
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        leading: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.red.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.picture_as_pdf,
+                              color: Colors.red, size: 24),
                         ),
+                        title: Text(
+                          doc.title,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 4),
+                            Text(
+                              '${doc.fileName} • ${doc.category}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: Color(0xFF64748B)),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Déposé le ${doc.uploadDate.day}/${doc.uploadDate.month}/${doc.uploadDate.year}',
+                              style: const TextStyle(
+                                  fontSize: 11, color: Color(0xFF94A3B8)),
+                            ),
+                          ],
+                        ),
+                        trailing: doc.isVerified
+                            ? const Tooltip(
+                                message: 'Document vérifié et validé',
+                                child: Icon(Icons.verified,
+                                    color: Colors.teal, size: 22),
+                              )
+                            : const Tooltip(
+                                message: 'En cours de validation',
+                                child: Icon(Icons.pending,
+                                    color: Colors.amber, size: 22),
+                              ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          );
-
-    return Stack(
-      children: [
-        content,
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
-            heroTag: 'fab_docs',
-            backgroundColor: AppTheme.primaryBlue,
-            icon: const Icon(Icons.upload_file, color: Colors.white),
-            label: const Text('Ajouter un document',
-                style: TextStyle(color: Colors.white)),
-            onPressed: () {
-              _showUploadDocumentDialog(student);
-            },
-          ),
         ),
       ],
     );
