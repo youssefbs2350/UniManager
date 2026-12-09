@@ -84,6 +84,11 @@ public class StudentController {
         return ResponseEntity.ok(studentService.addDocument(id, document));
     }
 
+    @DeleteMapping("/{id}/documents/{docId}")
+    public ResponseEntity<Student> deleteDocument(@PathVariable String id, @PathVariable String docId) {
+        return ResponseEntity.ok(studentService.deleteDocument(id, docId));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteStudent(@PathVariable String id) {
         studentService.deleteStudent(id);

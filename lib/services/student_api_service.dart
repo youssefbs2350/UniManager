@@ -169,6 +169,20 @@ class StudentApiService {
     }
   }
 
+  Future<Student> deleteDocument(String studentId, String docId) async {
+    final uri =
+        Uri.parse('${ApiConfig.studentsEndpoint}/$studentId/documents/$docId');
+    final response = await http
+        .delete(uri, headers: ApiConfig.headers)
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    } else {
+      throw ApiBusinessException(_extractError(response.body, response.statusCode));
+    }
+  }
+
   Future<void> deleteStudent(String id) async {
     final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$id');
     final response = await http

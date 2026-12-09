@@ -1099,23 +1099,78 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                             ),
                           ],
                         ),
-                        trailing: doc.isVerified
-                            ? const Tooltip(
-                                message: 'Document vérifié et validé',
-                                child: Icon(Icons.verified,
-                                    color: Colors.teal, size: 22),
-                              )
-                            : const Tooltip(
-                                message: 'En cours de validation',
-                                child: Icon(Icons.pending,
-                                    color: Colors.amber, size: 22),
-                              ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            doc.isVerified
+                                ? const Tooltip(
+                                    message: 'Document vérifié et validé',
+                                    child: Icon(Icons.verified,
+                                        color: Colors.teal, size: 20),
+                                  )
+                                : const Tooltip(
+                                    message: 'En cours de validation',
+                                    child: Icon(Icons.pending,
+                                        color: Colors.amber, size: 20),
+                                  ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline,
+                                  color: Colors.red, size: 20),
+                              tooltip: 'Supprimer le document',
+                              onPressed: () =>
+                                  _confirmDeleteDocument(student, doc),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },
                 ),
         ),
       ],
+    );
+  }
+
+  void _confirmDeleteDocument(Student student, StudentDocument doc) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer le document'),
+        content: Text(
+          'Voulez-vous supprimer définitivement "${doc.title}" (${doc.fileName}) ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.statusError),
+            onPressed: () async {
+              final nav = Navigator.of(ctx);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await _repo.deleteDocument(student.id, doc.id);
+                nav.pop();
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Document supprimé avec succès'),
+                  ),
+                );
+              } catch (e) {
+                nav.pop();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString().replaceAll('Exception: ', '')),
+                    backgroundColor: AppTheme.statusError,
+                  ),
+                );
+              }
+            },
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
     );
   }
 

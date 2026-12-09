@@ -473,6 +473,29 @@ class StudentRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteDocument(String studentId, String docId) async {
+    final index = _students.indexWhere((s) => s.id == studentId);
+    if (index == -1) return;
+
+    if (ApiConfig.isOnline) {
+      try {
+        final remoteStudent = await _api.deleteDocument(studentId, docId);
+        _students[index] = remoteStudent;
+        notifyListeners();
+        return;
+      } on ApiBusinessException {
+        rethrow;
+      } catch (e) {
+        debugPrint('Suppression document local (API indisponible) : $e');
+      }
+    }
+
+    final updatedList = List<StudentDocument>.from(_students[index].documents)
+      ..removeWhere((d) => d.id == docId);
+    _students[index] = _students[index].copyWith(documents: updatedList);
+    notifyListeners();
+  }
+
   Future<void> deleteStudent(String id) async {
     if (ApiConfig.isOnline) {
       try {

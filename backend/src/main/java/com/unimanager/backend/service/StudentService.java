@@ -2,6 +2,9 @@ package com.unimanager.backend.service;
 
 import com.unimanager.backend.model.*;
 import com.unimanager.backend.repository.StudentMongoRepository;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -15,10 +18,12 @@ public class StudentService {
 
     private final StudentMongoRepository repository;
     private final MatriculeGeneratorService matriculeGenerator;
+    private final GridFsTemplate gridFsTemplate;
 
-    public StudentService(StudentMongoRepository repository, MatriculeGeneratorService matriculeGenerator) {
+    public StudentService(StudentMongoRepository repository, MatriculeGeneratorService matriculeGenerator, GridFsTemplate gridFsTemplate) {
         this.repository = repository;
         this.matriculeGenerator = matriculeGenerator;
+        this.gridFsTemplate = gridFsTemplate;
     }
 
     public List<Student> getAllStudents(String query, StudentStatus status, StudentType studentType, String filiere, boolean includeArchived, String sortBy) {
@@ -289,6 +294,21 @@ public class StudentService {
             doc.setUploadDate(Instant.now());
         }
         existing.getDocuments().add(doc);
+        return repository.save(existing);
+    }
+
+    public Student deleteDocument(String studentId, String docId) {
+        Student existing = getStudentById(studentId);
+        StudentDocument target = existing.getDocuments().stream()
+                .filter(d -> docId.equals(d.getId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Document introuvable : " + docId));
+
+        if (target.getFileId() != null && !target.getFileId().isBlank()) {
+            gridFsTemplate.delete(new Query(Criteria.where("_id").is(target.getFileId())));
+        }
+
+        existing.getDocuments().removeIf(d -> docId.equals(d.getId()));
         return repository.save(existing);
     }
 
