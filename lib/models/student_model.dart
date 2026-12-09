@@ -119,7 +119,7 @@ class StudentDocument {
         'category': category,
         'fileName': fileName,
         if (fileId != null) 'fileId': fileId,
-        'uploadDate': uploadDate.toIso8601String(),
+        'uploadDate': uploadDate.toUtc().toIso8601String(),
         'verified': isVerified,
       };
 
