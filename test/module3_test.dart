@@ -1,0 +1,119 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unimanager/main.dart';
+import 'package:unimanager/models/course_schedule_models.dart';
+import 'package:unimanager/screens/module3/timetable_module_screen.dart';
+import 'package:unimanager/services/api_config.dart';
+import 'package:unimanager/services/course_schedule_repository.dart';
+
+void main() {
+  setUpAll(() {
+    ApiConfig.forceOfflineMode = true;
+  });
+
+  testWidgets('Module 3 UI navigation & tabs smoke test',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const UniManagerApp());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    // Naviguer vers l'onglet Planning (Module 3)
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TimetableModuleScreen), findsOneWidget);
+    expect(find.text('Cours & Emploi du temps'), findsOneWidget);
+
+    // Basculer sur les 4 onglets du Module 3
+    await tester.tap(find.text('Matières'));
+    await tester.pumpAndSettle();
+    expect(find.text('GL301'), findsOneWidget);
+
+    await tester.tap(find.text('Cours'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dr. Nadia Benjelloun'), findsWidgets);
+
+    await tester.tap(find.text('Salles'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salle A101'), findsOneWidget);
+  });
+
+  test('Module 3 CDC rules - time ordering, room/teacher/class conflict & assisted planning',
+      () async {
+    final repo = CourseScheduleRepository();
+    final testDate = DateTime(2026, 12, 22);
+
+    // 1. Règle CDC : L'heure de fin doit être postérieure à l'heure de début
+    final invalidTimeSession = ScheduleSessionModel(
+      id: 'ses_bad_time',
+      matiereId: 'sub_gl301',
+      classe: 'L3-GL-B',
+      enseignantNom: 'Pr. Test Temps',
+      salleId: 'room_a101',
+      date: testDate,
+      heureDebut: '14:00',
+      heureFin: '12:00',
+    );
+    expect(
+      () => repo.addSession(invalidTimeSession),
+      throwsA(isA<Exception>()),
+    );
+
+    // 2. Créer une séance valide
+    final validSession = ScheduleSessionModel(
+      id: 'ses_valid_test',
+      matiereId: 'sub_gl301',
+      classe: 'L3-GL-B',
+      groupe: 'Classe entière',
+      enseignantNom: 'Dr. Test Conflit',
+      salleId: 'room_a101',
+      date: testDate,
+      heureDebut: '08:30',
+      heureFin: '10:30',
+    );
+    await repo.addSession(validSession);
+
+    // 3. Règle CDC : Une salle ne peut accueillir qu'une séance à la fois
+    final roomConflict = ScheduleSessionModel(
+      id: 'ses_room_conflict',
+      matiereId: 'sub_gl302',
+      classe: 'M1-DS',
+      enseignantNom: 'Pr. Autre Enseignant',
+      salleId: 'room_a101',
+      date: testDate,
+      heureDebut: '09:30',
+      heureFin: '11:30',
+    );
+    expect(
+      () => repo.addSession(roomConflict),
+      throwsA(isA<Exception>()),
+    );
+
+    // 4. Conflit d'enseignant sur un autre créneau qui chevauche
+    final teacherConflict = ScheduleSessionModel(
+      id: 'ses_teacher_conflict',
+      matiereId: 'sub_gl302',
+      classe: 'M1-DS',
+      enseignantNom: 'Dr. Test Conflit',
+      salleId: 'room_td204',
+      date: testDate,
+      heureDebut: '09:00',
+      heureFin: '11:00',
+    );
+    expect(
+      () => repo.addSession(teacherConflict),
+      throwsA(isA<Exception>()),
+    );
+
+    // 5. Génération assistée sans conflit
+    final generated = await repo.generateAssistedSchedule(
+      startDate: DateTime(2027, 1, 4),
+      endDate: DateTime(2027, 1, 8),
+      courseIds: ['crs_01', 'crs_03'],
+      dryRun: true,
+    );
+    expect(generated['generatedCount'], equals(2));
+    expect(generated['unplacedCount'], equals(0));
+
+    await repo.deleteSession('ses_valid_test');
+  });
+}

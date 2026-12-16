@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import 'ai_assistant_screen.dart';
+import 'module3/timetable_module_screen.dart';
 import 'student_list_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -53,7 +54,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'member': 'Nour (Module 3)',
       'icon': Icons.calendar_month_outlined,
       'activeIcon': Icons.calendar_month,
-      'isImplemented': false,
+      'isImplemented': true,
       'description':
           'Matières, séances, plannings, salles & détection des chevauchements',
     },
@@ -96,6 +97,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       currentBody = const StudentListScreen();
     } else if (_currentIndex == 1) {
       currentBody = const AiAssistantScreen();
+    } else if (_currentIndex == 3) {
+      currentBody = const TimetableModuleScreen();
     } else {
       currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
     }
@@ -308,7 +311,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             Text(
-              '• Module 1 : Gestion des étudiants (Youssef)\n• Module IA : Prédictions & Assistant',
+              '• Module 1 : Gestion des étudiants (Youssef)\n• Module 3 : Cours & Emploi du temps (Nour)\n• Module IA : Prédictions & Assistant',
               style: TextStyle(
                   color: AppTheme.secondaryCyan,
                   fontWeight: FontWeight.bold,
