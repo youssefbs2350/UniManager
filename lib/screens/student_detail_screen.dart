@@ -387,7 +387,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                             children: [
                               Icon(Icons.camera_alt_outlined, size: 20),
                               SizedBox(width: 10),
-                              Text('Changer la photo de profil'),
+                              Expanded(
+                                child: Text('Changer la photo de profil',
+                                    overflow: TextOverflow.ellipsis),
+                              ),
                             ],
                           ),
                         ),
@@ -397,7 +400,11 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                             children: [
                               Icon(Icons.swap_horiz, size: 20),
                               SizedBox(width: 10),
-                              Text('Changer le statut (En cours / Suspendu)'),
+                              Expanded(
+                                child: Text(
+                                    'Changer le statut (En cours / Suspendu)',
+                                    overflow: TextOverflow.ellipsis),
+                              ),
                             ],
                           ),
                         ),
@@ -412,9 +419,13 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                                 size: 20,
                               ),
                               const SizedBox(width: 10),
-                              Text(student.isArchived
-                                  ? 'Restaurer des archives'
-                                  : 'Archiver le dossier'),
+                              Expanded(
+                                child: Text(
+                                    student.isArchived
+                                        ? 'Restaurer des archives'
+                                        : 'Archiver le dossier',
+                                    overflow: TextOverflow.ellipsis),
+                              ),
                             ],
                           ),
                         ),
@@ -425,8 +436,11 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                               Icon(Icons.delete_outline,
                                   size: 20, color: Colors.red),
                               SizedBox(width: 10),
-                              Text('Supprimer le dossier',
-                                  style: TextStyle(color: Colors.red)),
+                              Expanded(
+                                child: Text('Supprimer le dossier',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: Colors.red)),
+                              ),
                             ],
                           ),
                         ),
