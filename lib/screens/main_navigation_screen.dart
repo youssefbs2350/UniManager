@@ -1,0 +1,469 @@
+import 'package:flutter/material.dart';
+import '../services/auth_repository.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_logo.dart';
+import 'admin_auth_screen.dart';
+import 'ai_assistant_screen.dart';
+import 'login_screen.dart';
+import 'student_list_screen.dart';
+
+class MainNavigationScreen extends StatefulWidget {
+  const MainNavigationScreen({super.key});
+
+  @override
+  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+}
+
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
+  int _currentIndex = 0;
+  final AuthRepository _authRepo = AuthRepository();
+  final ThemeController _themeController = ThemeController();
+
+  @override
+  void initState() {
+    super.initState();
+    _authRepo.refreshFilieres();
+  }
+
+  final List<Map<String, dynamic>> _modules = [
+    {
+      'id': 1,
+      'title': 'Gestion des étudiants',
+      'member': 'Youssef (Notre module)',
+      'icon': Icons.people_alt_outlined,
+      'activeIcon': Icons.people_alt,
+      'isImplemented': true,
+      'description':
+          'CRUD dossiers, matricule par type (ALTERNANT/INITIAL), calcul auto du statut, relevés & classement',
+    },
+    {
+      'id': 2,
+      'title': 'Assistant & Prédictions IA',
+      'member': 'Module IA Transverse',
+      'icon': Icons.auto_awesome_outlined,
+      'activeIcon': Icons.auto_awesome,
+      'isImplemented': true,
+      'description':
+          'Analyse prédictive de réussite, détection de décrochage et chat IA en langage naturel',
+    },
+    {
+      'id': 3,
+      'title': 'Gestion des enseignants',
+      'member': 'Chaima (Module 2)',
+      'icon': Icons.badge_outlined,
+      'activeIcon': Icons.badge,
+      'isImplemented': false,
+      'description':
+          'Fiches enseignants, charges horaires, disponibilités & conflits',
+    },
+    {
+      'id': 4,
+      'title': 'Cours & Emploi du temps',
+      'member': 'Nour (Module 3)',
+      'icon': Icons.calendar_month_outlined,
+      'activeIcon': Icons.calendar_month,
+      'isImplemented': false,
+      'description':
+          'Matières, séances, plannings, salles & détection des chevauchements',
+    },
+    {
+      'id': 5,
+      'title': 'Notes & Absences',
+      'member': 'Nourhene (Module 4)',
+      'icon': Icons.fact_check_outlined,
+      'activeIcon': Icons.fact_check,
+      'isImplemented': false,
+      'description':
+          'Évaluations, calcul des moyennes, publication résultat annuel & assiduité',
+    },
+    {
+      'id': 6,
+      'title': 'Admin & Statistiques',
+      'member': 'Amani (Module 5)',
+      'icon': Icons.admin_panel_settings_outlined,
+      'activeIcon': Icons.admin_panel_settings,
+      'isImplemented': true,
+      'description':
+          'Authentification JWT, comptes, rôles, filières (durée en années) & KPIs',
+    },
+    {
+      'id': 7,
+      'title': 'Réclamations',
+      'member': 'Amine (Module 6)',
+      'icon': Icons.support_agent_outlined,
+      'activeIcon': Icons.support_agent,
+      'isImplemented': false,
+      'description':
+          'Dépôt, suivi, affectation, priorité, réponses motivées & historique',
+    },
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget currentBody;
+    if (_currentIndex == 0) {
+      currentBody = const StudentListScreen();
+    } else if (_currentIndex == 1) {
+      currentBody = const AiAssistantScreen();
+    } else if (_currentIndex == 5) {
+      currentBody = const AdminAuthScreen();
+    } else {
+      currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
+    }
+
+    final navSelectedIndex = _currentIndex == 5
+        ? 4
+        : (_currentIndex < 4 ? _currentIndex : 4);
+
+    final mustChangePwd = _authRepo.currentUser?.mustChangePassword == true;
+
+    return Scaffold(
+      drawer: _buildAppDrawer(),
+      body: Column(
+        children: [
+          if (mustChangePwd && _currentIndex != 5)
+            MaterialBanner(
+              backgroundColor: AppTheme.statusSuspended.withValues(alpha: 0.15),
+              leading: const Icon(Icons.warning_amber_rounded,
+                  color: AppTheme.statusSuspended),
+              content: const Text(
+                'Mot de passe temporaire : veuillez le modifier pour sécuriser votre compte.',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => setState(() => _currentIndex = 5),
+                  child: const Text('Changer maintenant'),
+                ),
+              ],
+            ),
+          Expanded(child: currentBody),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navSelectedIndex,
+        onDestinationSelected: (index) {
+          setState(() => _currentIndex = index == 4 ? 5 : index);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people, color: AppTheme.secondaryCyan),
+            label: 'Étudiants',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.auto_awesome_outlined),
+            selectedIcon:
+                Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
+            label: 'IA',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.badge_outlined),
+            selectedIcon: Icon(Icons.badge, color: AppTheme.secondaryCyan),
+            label: 'Enseignants',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_today_outlined),
+            selectedIcon:
+                Icon(Icons.calendar_today, color: AppTheme.secondaryCyan),
+            label: 'Planning',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.admin_panel_settings_outlined),
+            selectedIcon: Icon(Icons.admin_panel_settings,
+                color: AppTheme.secondaryCyan),
+            label: 'Admin',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAppDrawer() {
+    final user = _authRepo.currentUser;
+    final roleLabel = user?.role.label ?? 'Invité';
+
+    return Drawer(
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 52, 20, 20),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const UniManagerLogo(size: 46, isDarkBackground: true),
+                const SizedBox(height: 14),
+                if (user != null) ...[
+                  Text(
+                    user.fullName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    user.email,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.7),
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.security,
+                          size: 14, color: AppTheme.secondaryCyan),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Rôle actuel : $roleLabel',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mode Nuit',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  secondary: Icon(_themeController.isDarkMode
+                      ? Icons.dark_mode_rounded
+                      : Icons.light_mode_rounded),
+                  value: _themeController.isDarkMode,
+                  onChanged: (_) => _themeController.toggleTheme(),
+                ),
+                const Divider(),
+                const SizedBox(height: 6),
+                const Text(
+                  'RÉPARTITION DU PROJET (6 MEMBRES + IA)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF94A3B8),
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ...List.generate(_modules.length, (i) {
+                  final m = _modules[i];
+                  final isSelected = _currentIndex == i;
+                  return Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    color: isSelected
+                        ? AppTheme.secondaryCyan.withOpacity(0.12)
+                        : Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(
+                        color: isSelected
+                            ? AppTheme.secondaryCyan
+                            : Colors.transparent,
+                      ),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 12),
+                      leading: Icon(
+                        isSelected ? m['activeIcon'] : m['icon'],
+                        color: isSelected
+                            ? AppTheme.secondaryCyan
+                            : const Color(0xFF64748B),
+                      ),
+                      title: Text(
+                        m['title'],
+                        style: TextStyle(
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.w500,
+                          color: isSelected ? AppTheme.secondaryCyan : null,
+                        ),
+                      ),
+                      subtitle: Text(
+                        m['member'],
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: m['isImplemented']
+                              ? AppTheme.statusActive
+                              : const Color(0xFF64748B),
+                          fontWeight: m['isImplemented']
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                      onTap: () {
+                        setState(() => _currentIndex = i);
+                        Navigator.pop(context);
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.info_outline, color: Color(0xFF64748B)),
+            title:
+                const Text('Spécifications CDC', style: TextStyle(fontSize: 13)),
+            subtitle: const Text('Version 1.3 - Décembre 2026',
+                style: TextStyle(fontSize: 11)),
+            onTap: () => _showAboutModal(),
+          ),
+          ListTile(
+            leading:
+                const Icon(Icons.logout_rounded, color: AppTheme.statusError),
+            title: const Text(
+              'Déconnexion',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.statusError,
+              ),
+            ),
+            onTap: () {
+              _authRepo.logout();
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  void _showAboutModal() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const UniManagerLogo(size: 36),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'UniManager - Application Mobile Universitaire',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Projet académique Flutter / Dart découpé en 6 modules intégrés (+ Module IA) avec backend Spring Boot & MongoDB.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+            ),
+            SizedBox(height: 12),
+            Text(
+              'Modules implémentés :',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            Text(
+              '• Module 1 : Gestion des étudiants (Youssef)\n• Module IA : Prédictions & Assistant',
+              style: TextStyle(
+                  color: AppTheme.secondaryCyan,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13),
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPartnerModulePlaceholder(Map<String, dynamic> module) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(module['title']),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppTheme.secondaryCyan.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(module['icon'],
+                    size: 56, color: AppTheme.secondaryCyan),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                module['title'],
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Responsable : ${module['member']}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                module['description'],
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 14),
+              ),
+              const SizedBox(height: 28),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Retourner au Module 1 (Étudiants)'),
+                onPressed: () => setState(() => _currentIndex = 0),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
