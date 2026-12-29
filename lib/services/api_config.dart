@@ -34,6 +34,7 @@ class ApiConfig {
 
   static String get studentsEndpoint => '$baseUrl/students';
   static String get teachersEndpoint => '$baseUrl/teachers';
+  static String get reclamationsEndpoint => '$baseUrl/reclamations';
 
   static Map<String, String> get headers => {
         'Content-Type': 'application/json',
