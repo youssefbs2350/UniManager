@@ -4,6 +4,7 @@ import '../widgets/app_logo.dart';
 import 'ai_assistant_screen.dart';
 import 'student_list_screen.dart';
 import 'teacher_list_screen.dart';
+import 'reclamation_module_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -84,7 +85,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'member': 'Amine (Module 6)',
       'icon': Icons.support_agent_outlined,
       'activeIcon': Icons.support_agent,
-      'isImplemented': false,
+      'isImplemented': true,
       'description':
           'Dépôt, suivi, affectation, priorité, réponses motivées & historique',
     },
@@ -99,6 +100,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       currentBody = const AiAssistantScreen();
     } else if (_currentIndex == 2) {
       currentBody = const TeacherListScreen();
+    } else if (_currentIndex == 6) {
+      currentBody = const ReclamationModuleScreen();
     } else {
       currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
     }
