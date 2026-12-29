@@ -3,6 +3,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import 'ai_assistant_screen.dart';
 import 'student_list_screen.dart';
+import 'teacher_list_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -43,9 +44,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'member': 'Chaima (Module 2)',
       'icon': Icons.badge_outlined,
       'activeIcon': Icons.badge,
-      'isImplemented': false,
+      'isImplemented': true,
       'description':
-          'Fiches enseignants, charges horaires, disponibilités & conflits',
+          'Fiches enseignants, charges horaires, disponibilités, radar des conflits & affectation intelligente',
     },
     {
       'id': 4,
@@ -96,6 +97,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       currentBody = const StudentListScreen();
     } else if (_currentIndex == 1) {
       currentBody = const AiAssistantScreen();
+    } else if (_currentIndex == 2) {
+      currentBody = const TeacherListScreen();
     } else {
       currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
     }
@@ -308,7 +311,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             Text(
-              '• Module 1 : Gestion des étudiants (Youssef)\n• Module IA : Prédictions & Assistant',
+              '• Module 1 : Gestion des étudiants (Youssef)\n• Module 2 : Gestion des enseignants (Chaima)\n• Module IA : Prédictions & Assistant',
               style: TextStyle(
                   color: AppTheme.secondaryCyan,
                   fontWeight: FontWeight.bold,
