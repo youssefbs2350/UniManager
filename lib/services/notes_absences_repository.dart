@@ -441,6 +441,22 @@ class NotesAbsencesRepository extends ChangeNotifier {
         date: now.subtract(const Duration(days: 4)),
         enseignantNom: 'Ing. Hicham Berrada',
       ),
+      NoteRecordModel(
+        id: 'note_05',
+        studentId: 'std_01',
+        studentNom: 'Yasmine Benali',
+        matiereCode: 'GL303',
+        matiereNom: 'Tests Logiciels & Qualité',
+        classe: 'L3-GL-A',
+        valeur: 16.0,
+        coefficient: 2.5,
+        type: 'Examen',
+        semestre: 'S1',
+        academicYear: '2025-2026',
+        yearNumber: 3,
+        date: now.subtract(const Duration(days: 2)),
+        enseignantNom: 'Pr. Chaima Mansour',
+      ),
     ]);
 
     _absences.addAll([
@@ -478,6 +494,18 @@ class NotesAbsencesRepository extends ChangeNotifier {
         heure: '14:00 - 16:00',
         statut: AbsenceStatut.non_justifiee,
         enseignantNom: 'Dr. Salma Alaoui',
+      ),
+      AbsenceRecordModel(
+        id: 'abs_04',
+        studentId: 'std_01',
+        studentNom: 'Yasmine Benali',
+        sessionId: 'ses_08',
+        matiereNom: 'Tests Logiciels & Qualité',
+        classe: 'L3-GL-A',
+        date: now.subtract(const Duration(days: 1)),
+        heure: '10:45 - 12:45',
+        statut: AbsenceStatut.non_justifiee,
+        enseignantNom: 'Pr. Chaima Mansour',
       ),
     ]);
   }

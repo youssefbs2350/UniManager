@@ -10,6 +10,7 @@ import 'package:unimanager/services/course_schedule_repository.dart';
 import 'package:unimanager/services/notes_absences_repository.dart';
 import 'package:unimanager/services/student_repository.dart';
 import 'package:unimanager/services/teacher_repository.dart';
+import 'package:unimanager/services/user_session_controller.dart';
 
 void main() {
   setUpAll(() {
@@ -134,5 +135,16 @@ void main() {
       refreshedStudent.historique.any((h) => h.academicYear == '2026-2027'),
       isTrue,
     );
+
+    // 5. Enseignant ne voit que ses propres matières/séances et ne gère pas les autres
+    final sessionCtrl = UserSessionController();
+    sessionCtrl.setTeacherDemoIdentity('Chaima Mansour');
+    sessionCtrl.setRole(UserRole.enseignant);
+    final chaimaSubjects = scheduleRepo.subjectsForTeacher('Chaima Mansour');
+    final chaimaSessions = scheduleRepo.sessionsForTeacher('Chaima Mansour');
+    expect(chaimaSubjects.map((s) => s.code), contains('GL303'));
+    expect(chaimaSubjects.map((s) => s.code), isNot(contains('IAD401')));
+    expect(chaimaSessions.every((s) => s.enseignantNom.contains('Chaima Mansour')), isTrue);
+    sessionCtrl.setRole(UserRole.administrateur);
   });
 }

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -46,7 +47,11 @@ public class CourseService {
         }
 
         if (enseignant != null && !enseignant.isBlank() && !"Tous".equalsIgnoreCase(enseignant)) {
-            courses = courses.stream().filter(c -> enseignant.equalsIgnoreCase(c.getEnseignantNom())).toList();
+            String targetTeacher = normalizePersonName(enseignant);
+            courses = courses.stream()
+                    .filter(c -> c.getEnseignantNom() != null
+                            && normalizePersonName(c.getEnseignantNom()).equals(targetTeacher))
+                    .toList();
         }
 
         if (filiere != null && !filiere.isBlank() && !"Toutes".equalsIgnoreCase(filiere)) {
@@ -140,5 +145,13 @@ public class CourseService {
             throw new IllegalArgumentException("Cours introuvable avec l'id : " + id);
         }
         repository.deleteById(id);
+    }
+
+    private String normalizePersonName(String raw) {
+        if (raw == null) return "";
+        return raw.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(dr|pr|m|mme|mlle|mcf|ma|asst|exp)\\b\\.?", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 }

@@ -194,7 +194,8 @@ void main() {
     expect(session.canManageSubjectsAndRooms, isFalse);
     expect(session.canManageCoursesAndSchedule, isFalse);
     expect(session.canViewConflictsAndGenerate, isFalse);
-    expect(session.canViewRooms, isTrue);
+    expect(session.canViewSubjects, isFalse);
+    expect(session.canViewRooms, isFalse);
     expect(session.canExportTeacher, isTrue);
     expect(session.canExportClass, isFalse);
 
@@ -239,12 +240,13 @@ void main() {
     expect(find.text('Salles'), findsNothing);
     expect(find.text('Nouvelle séance'), findsNothing);
 
-    // Basculer en Enseignant : voit Mes Séances, Mes Cours, Salles mais sans bouton d'ajout
+    // Basculer en Enseignant : voit uniquement Mes Séances & Mes Cours (pas Matières ni Salles)
     session.setRole(UserRole.enseignant);
     await tester.pumpAndSettle();
-    expect(find.text('Mes Séances'), findsOneWidget);
+    expect(find.text('Mes Séances'), findsWidgets);
     expect(find.text('Mes Cours'), findsOneWidget);
-    expect(find.text('Salles'), findsOneWidget);
+    expect(find.text('Matières'), findsNothing);
+    expect(find.text('Salles'), findsNothing);
     expect(find.text('Nouvelle séance'), findsNothing);
 
     session.setRole(UserRole.administrateur);

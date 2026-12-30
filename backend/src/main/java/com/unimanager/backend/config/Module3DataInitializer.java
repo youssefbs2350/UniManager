@@ -24,7 +24,21 @@ public class Module3DataInitializer {
             ScheduleSessionMongoRepository sessionRepo
     ) {
         return args -> {
-            if (subjectRepo.count() == 0) {
+            if (!subjectRepo.existsById("sub_gl303")) {
+                Subject sub7 = new Subject();
+                sub7.setId("sub_gl303");
+                sub7.setCode("GL303");
+                sub7.setLibelle("Tests Logiciels & Qualité");
+                sub7.setVolumeHoraire(32);
+                sub7.setCoefficient(2.5);
+                sub7.setFiliere("Génie Logiciel");
+                sub7.setNiveau("Licence 3 (L3)");
+                sub7.setSemestre("S1");
+                sub7.setDescription("Tests unitaires, intégration continue, couverture et audit qualité.");
+                subjectRepo.save(sub7);
+            }
+            if (subjectRepo.count() == 1) {
+                // Au cas où seul sub_gl303 aurait été inséré
                 Subject sub1 = new Subject();
                 sub1.setId("sub_gl301");
                 sub1.setCode("GL301");
@@ -226,6 +240,23 @@ public class Module3DataInitializer {
 
                 courseRepo.saveAll(List.of(c1, c2, c3, c4, c5));
             }
+            if (!courseRepo.existsById("crs_06")) {
+                Course c6 = new Course();
+                c6.setId("crs_06");
+                c6.setMatiereId("sub_gl303");
+                c6.setMatiereCode("GL303");
+                c6.setMatiereLibelle("Tests Logiciels & Qualité");
+                c6.setClasse("L3-GL-A");
+                c6.setGroupe("Classe entière");
+                c6.setEnseignantId("usr_02");
+                c6.setEnseignantNom("Pr. Chaima Mansour");
+                c6.setFiliere("Génie Logiciel");
+                c6.setAnneeUniversitaire("2026-2027");
+                c6.setSemestre("S1");
+                c6.setVolumeHorairePrevu(32);
+                c6.setStatut(CourseStatus.en_cours);
+                courseRepo.save(c6);
+            }
 
             if (sessionRepo.count() == 0) {
                 LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
@@ -281,6 +312,17 @@ public class Module3DataInitializer {
                 );
 
                 sessionRepo.saveAll(List.of(se1, se2, se3, se4, se5, se6, se7));
+            }
+            if (!sessionRepo.existsById("ses_08")) {
+                LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
+                ScheduleSession se8 = buildSession(
+                        "ses_08", "crs_06", "sub_gl303", "GL303", "Tests Logiciels & Qualité",
+                        "L3-GL-A", "Classe entière", "usr_02", "Pr. Chaima Mansour",
+                        "room_a101", "Salle A101",
+                        monday.plusDays(1), "10:45", "12:45", SessionType.Examen, SessionStatus.confirmee,
+                        "Examen surveillé : JUnit 5, Mockito & Flutter Widget Tests"
+                );
+                sessionRepo.save(se8);
             }
         };
     }

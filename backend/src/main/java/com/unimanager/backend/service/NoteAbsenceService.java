@@ -1,9 +1,9 @@
 package com.unimanager.backend.service;
 
+import com.unimanager.backend.config.ForbiddenActionException;
 import com.unimanager.backend.model.*;
-import com.unimanager.backend.repository.AbsenceMongoRepository;
-import com.unimanager.backend.repository.NoteMongoRepository;
-import com.unimanager.backend.repository.StudentMongoRepository;
+import com.unimanager.backend.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -16,6 +16,8 @@ public class NoteAbsenceService {
     private final AbsenceMongoRepository absenceRepo;
     private final StudentMongoRepository studentRepo;
     private final StudentService studentService;
+    private final CourseMongoRepository courseRepo;
+    private final ScheduleSessionMongoRepository sessionRepo;
 
     public NoteAbsenceService(
             NoteMongoRepository noteRepo,
@@ -23,20 +25,45 @@ public class NoteAbsenceService {
             StudentMongoRepository studentRepo,
             StudentService studentService
     ) {
+        this(noteRepo, absenceRepo, studentRepo, studentService, null, null);
+    }
+
+    @Autowired
+    public NoteAbsenceService(
+            NoteMongoRepository noteRepo,
+            AbsenceMongoRepository absenceRepo,
+            StudentMongoRepository studentRepo,
+            StudentService studentService,
+            CourseMongoRepository courseRepo,
+            ScheduleSessionMongoRepository sessionRepo
+    ) {
         this.noteRepo = noteRepo;
         this.absenceRepo = absenceRepo;
         this.studentRepo = studentRepo;
         this.studentService = studentService;
+        this.courseRepo = courseRepo;
+        this.sessionRepo = sessionRepo;
     }
 
     public List<NoteRecord> getNotes(String studentId, String classe, String matiere) {
-        List<NoteRecord> all = (studentId != null && !studentId.isBlank())
-                ? noteRepo.findByStudentId(studentId)
+        return getNotes(studentId, classe, matiere, null, null);
+    }
+
+    public List<NoteRecord> getNotes(String studentId, String classe, String matiere, UserRole role, String userIdentity) {
+        String effectiveStudentId = (role == UserRole.ETUDIANT && userIdentity != null && !userIdentity.isBlank())
+                ? userIdentity.trim()
+                : studentId;
+        List<NoteRecord> all = (effectiveStudentId != null && !effectiveStudentId.isBlank())
+                ? noteRepo.findByStudentId(effectiveStudentId)
                 : (classe != null && !classe.isBlank() ? noteRepo.findByClasse(classe) : noteRepo.findAll());
 
         if (matiere != null && !matiere.isBlank()) {
             String m = matiere.trim();
             all = all.stream().filter(n -> m.equalsIgnoreCase(n.getMatiereNom())).toList();
+        }
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            all = all.stream().filter(n -> isNoteAllowedForTeacher(n, scope)).toList();
         }
         return all.stream()
                 .sorted(Comparator.comparing(NoteRecord::getDate, Comparator.nullsLast(Comparator.reverseOrder())))
@@ -44,6 +71,19 @@ public class NoteAbsenceService {
     }
 
     public NoteRecord createNote(NoteRecord note) {
+        return createNote(note, null, null);
+    }
+
+    public NoteRecord createNote(NoteRecord note, UserRole role, String userIdentity) {
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            if (!isSubjectAllowedForTeacher(note.getMatiereCode(), note.getMatiereNom(), note.getEnseignantNom(), scope)) {
+                throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez saisir des notes ou examens que pour vos propres matières.");
+            }
+            if (note.getEnseignantNom() == null || note.getEnseignantNom().isBlank()) {
+                note.setEnseignantNom(userIdentity.trim());
+            }
+        }
         Student student = studentRepo.findById(note.getStudentId())
                 .orElseThrow(() -> new IllegalArgumentException("Étudiant introuvable : " + note.getStudentId()));
         if (note.getValeur() == null || note.getValeur() < 0 || note.getValeur() > 20) {
@@ -66,8 +106,19 @@ public class NoteAbsenceService {
     }
 
     public NoteRecord updateNote(String id, NoteRecord updated) {
+        return updateNote(id, updated, null, null);
+    }
+
+    public NoteRecord updateNote(String id, NoteRecord updated, UserRole role, String userIdentity) {
         NoteRecord existing = noteRepo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Note introuvable : " + id));
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            if (!isNoteAllowedForTeacher(existing, scope)
+                    || !isSubjectAllowedForTeacher(updated.getMatiereCode(), updated.getMatiereNom(), updated.getEnseignantNom(), scope)) {
+                throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez modifier que les notes et examens de vos propres matières.");
+            }
+        }
         if (updated.getValeur() == null || updated.getValeur() < 0 || updated.getValeur() > 20) {
             throw new IllegalArgumentException("La note doit être comprise entre 0 et 20.");
         }
@@ -84,19 +135,39 @@ public class NoteAbsenceService {
     }
 
     public void deleteNote(String id) {
-        if (!noteRepo.existsById(id)) {
-            throw new IllegalArgumentException("Note introuvable : " + id);
+        deleteNote(id, null, null);
+    }
+
+    public void deleteNote(String id, UserRole role, String userIdentity) {
+        NoteRecord existing = noteRepo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Note introuvable : " + id));
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            if (!isNoteAllowedForTeacher(existing, scope)) {
+                throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez supprimer que les notes et examens de vos propres matières.");
+            }
         }
         noteRepo.deleteById(id);
     }
 
     public List<AbsenceRecord> getAbsences(String studentId, String classe, String statut) {
-        List<AbsenceRecord> all = (studentId != null && !studentId.isBlank())
-                ? absenceRepo.findByStudentId(studentId)
+        return getAbsences(studentId, classe, statut, null, null);
+    }
+
+    public List<AbsenceRecord> getAbsences(String studentId, String classe, String statut, UserRole role, String userIdentity) {
+        String effectiveStudentId = (role == UserRole.ETUDIANT && userIdentity != null && !userIdentity.isBlank())
+                ? userIdentity.trim()
+                : studentId;
+        List<AbsenceRecord> all = (effectiveStudentId != null && !effectiveStudentId.isBlank())
+                ? absenceRepo.findByStudentId(effectiveStudentId)
                 : (classe != null && !classe.isBlank() ? absenceRepo.findByClasse(classe) : absenceRepo.findAll());
 
         if (statut != null && !statut.isBlank()) {
             all = all.stream().filter(a -> statut.equalsIgnoreCase(a.getStatut())).toList();
+        }
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            all = all.stream().filter(a -> isAbsenceAllowedForTeacher(a, scope)).toList();
         }
         return all.stream()
                 .sorted(Comparator.comparing(AbsenceRecord::getDate, Comparator.nullsLast(Comparator.reverseOrder())))
@@ -104,6 +175,19 @@ public class NoteAbsenceService {
     }
 
     public AbsenceRecord createAbsence(AbsenceRecord absence) {
+        return createAbsence(absence, null, null);
+    }
+
+    public AbsenceRecord createAbsence(AbsenceRecord absence, UserRole role, String userIdentity) {
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            if (!isSubjectAllowedForTeacher(null, absence.getMatiereNom(), absence.getEnseignantNom(), scope)) {
+                throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez faire l'appel que pour vos propres séances/matières.");
+            }
+            if (absence.getEnseignantNom() == null || absence.getEnseignantNom().isBlank()) {
+                absence.setEnseignantNom(userIdentity.trim());
+            }
+        }
         Student student = studentRepo.findById(absence.getStudentId())
                 .orElseThrow(() -> new IllegalArgumentException("Étudiant introuvable : " + absence.getStudentId()));
         LocalDate date = absence.getDate() != null ? absence.getDate() : LocalDate.now();
@@ -125,8 +209,22 @@ public class NoteAbsenceService {
     }
 
     public AbsenceRecord justifyAbsence(String id, String newStatut, String motif) {
+        return justifyAbsence(id, newStatut, motif, null, null);
+    }
+
+    public AbsenceRecord justifyAbsence(String id, String newStatut, String motif, UserRole role, String userIdentity) {
         AbsenceRecord existing = absenceRepo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Absence introuvable : " + id));
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            if (!isAbsenceAllowedForTeacher(existing, scope)) {
+                throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez gérer que les absences de vos propres matières.");
+            }
+        }
+        if (role == UserRole.ETUDIANT && userIdentity != null && !userIdentity.isBlank()
+                && !userIdentity.trim().equals(existing.getStudentId())) {
+            throw new ForbiddenActionException("Accès refusé (ETUDIANT) : vous ne pouvez justifier que vos propres absences.");
+        }
         if (!Set.of("justifiee", "non_justifiee", "en_attente").contains(newStatut)) {
             throw new IllegalArgumentException("Statut d'absence invalide : " + newStatut);
         }
@@ -138,8 +236,17 @@ public class NoteAbsenceService {
     }
 
     public void deleteAbsence(String id) {
-        if (!absenceRepo.existsById(id)) {
-            throw new IllegalArgumentException("Absence introuvable : " + id);
+        deleteAbsence(id, null, null);
+    }
+
+    public void deleteAbsence(String id, UserRole role, String userIdentity) {
+        AbsenceRecord existing = absenceRepo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Absence introuvable : " + id));
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            TeacherScope scope = resolveTeacherScope(userIdentity);
+            if (!isAbsenceAllowedForTeacher(existing, scope)) {
+                throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez supprimer que les absences de vos propres matières.");
+            }
         }
         absenceRepo.deleteById(id);
     }
@@ -309,5 +416,60 @@ public class NoteAbsenceService {
 
     private double round2(double v) {
         return Math.round(v * 100.0) / 100.0;
+    }
+
+    private record TeacherScope(String normName, Set<String> subjectCodes, Set<String> subjectNames) {}
+
+    private TeacherScope resolveTeacherScope(String teacherIdentity) {
+        String norm = normalizePersonName(teacherIdentity);
+        Set<String> codes = new HashSet<>();
+        Set<String> names = new HashSet<>();
+        if (courseRepo != null) {
+            for (Course c : courseRepo.findAll()) {
+                if (!c.isArchived() && normalizePersonName(c.getEnseignantNom()).equals(norm)) {
+                    if (c.getMatiereCode() != null) codes.add(c.getMatiereCode().trim().toUpperCase(Locale.ROOT));
+                    if (c.getMatiereLibelle() != null) names.add(c.getMatiereLibelle().trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        if (sessionRepo != null) {
+            for (ScheduleSession s : sessionRepo.findAll()) {
+                if (normalizePersonName(s.getEnseignantNom()).equals(norm)) {
+                    if (s.getMatiereCode() != null) codes.add(s.getMatiereCode().trim().toUpperCase(Locale.ROOT));
+                    if (s.getMatiereLibelle() != null) names.add(s.getMatiereLibelle().trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return new TeacherScope(norm, codes, names);
+    }
+
+    private boolean isNoteAllowedForTeacher(NoteRecord n, TeacherScope scope) {
+        return isSubjectAllowedForTeacher(n.getMatiereCode(), n.getMatiereNom(), n.getEnseignantNom(), scope);
+    }
+
+    private boolean isAbsenceAllowedForTeacher(AbsenceRecord a, TeacherScope scope) {
+        return isSubjectAllowedForTeacher(null, a.getMatiereNom(), a.getEnseignantNom(), scope);
+    }
+
+    private boolean isSubjectAllowedForTeacher(String code, String name, String creatorTeacher, TeacherScope scope) {
+        if (creatorTeacher != null && !creatorTeacher.isBlank()
+                && normalizePersonName(creatorTeacher).equals(scope.normName())) {
+            return true;
+        }
+        if (code != null && !code.isBlank() && scope.subjectCodes().contains(code.trim().toUpperCase(Locale.ROOT))) {
+            return true;
+        }
+        if (name != null && !name.isBlank() && scope.subjectNames().contains(name.trim().toLowerCase(Locale.ROOT))) {
+            return true;
+        }
+        return false;
+    }
+
+    private String normalizePersonName(String raw) {
+        if (raw == null) return "";
+        return raw.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(dr|pr|m|mme|mlle|mcf|ma|asst|exp)\\b\\.?", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 }

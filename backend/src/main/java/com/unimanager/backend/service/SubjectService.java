@@ -10,7 +10,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -62,6 +65,39 @@ public class SubjectService {
         };
 
         return subjects.stream().sorted(comparator).toList();
+    }
+
+    public List<Subject> filterSubjectsForTeacher(List<Subject> subjects, String teacherIdentity) {
+        String normTarget = normalizePersonName(teacherIdentity);
+        if (normTarget.isEmpty()) return List.of();
+        Set<String> allowedIds = new HashSet<>();
+        Set<String> allowedCodes = new HashSet<>();
+        for (Course c : courseRepository.findAll()) {
+            if (!c.isArchived() && c.getEnseignantNom() != null
+                    && normalizePersonName(c.getEnseignantNom()).equals(normTarget)) {
+                if (c.getMatiereId() != null) allowedIds.add(c.getMatiereId());
+                if (c.getMatiereCode() != null) allowedCodes.add(c.getMatiereCode().toUpperCase(Locale.ROOT));
+            }
+        }
+        for (ScheduleSession s : sessionRepository.findAll()) {
+            if (s.getEnseignantNom() != null
+                    && normalizePersonName(s.getEnseignantNom()).equals(normTarget)) {
+                if (s.getMatiereId() != null) allowedIds.add(s.getMatiereId());
+                if (s.getMatiereCode() != null) allowedCodes.add(s.getMatiereCode().toUpperCase(Locale.ROOT));
+            }
+        }
+        return subjects.stream()
+                .filter(sub -> allowedIds.contains(sub.getId())
+                        || (sub.getCode() != null && allowedCodes.contains(sub.getCode().toUpperCase(Locale.ROOT))))
+                .toList();
+    }
+
+    private String normalizePersonName(String raw) {
+        if (raw == null) return "";
+        return raw.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(dr|pr|m|mme|mlle|mcf|ma|asst|exp)\\b\\.?", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
     public Subject getById(String id) {

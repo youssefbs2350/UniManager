@@ -32,7 +32,7 @@ public class RoomController {
             @RequestParam(required = false) String batiment,
             @RequestParam(required = false, defaultValue = "false") boolean includeArchived
     ) {
-        accessControl.requireNotStudent(userRole, "les salles");
+        accessControl.requireScheduleManager(userRole, "consulter les salles");
         return ResponseEntity.ok(roomService.getAllRooms(query, type, batiment, includeArchived));
     }
 
@@ -41,7 +41,7 @@ public class RoomController {
             @RequestHeader(value = "X-User-Role", required = false) String userRole,
             @PathVariable String id
     ) {
-        accessControl.requireNotStudent(userRole, "une salle");
+        accessControl.requireScheduleManager(userRole, "consulter une salle");
         return ResponseEntity.ok(roomService.getById(id));
     }
 

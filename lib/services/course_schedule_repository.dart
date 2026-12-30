@@ -853,7 +853,7 @@ class CourseScheduleRepository extends ChangeNotifier {
       }
       if (enseignant != null &&
           enseignant.isNotEmpty &&
-          s.enseignantNom.toLowerCase() != enseignant.toLowerCase()) {
+          !teacherMatches(s.enseignantNom, enseignant)) {
         return false;
       }
       if (salleId != null && salleId.isNotEmpty && s.salleId != salleId) {
@@ -942,7 +942,7 @@ class CourseScheduleRepository extends ChangeNotifier {
       if (eOnly != null && d.isAfter(eOnly)) return false;
       if (target != null && target.isNotEmpty) {
         if (isTeacher) {
-          return s.enseignantNom.toLowerCase() == target.toLowerCase();
+          return teacherMatches(s.enseignantNom, target);
         } else {
           return s.classe.toLowerCase() == target.toLowerCase();
         }
@@ -1089,6 +1089,18 @@ class CourseScheduleRepository extends ChangeNotifier {
         semestre: 'S1',
         description:
             'Interfaces réactives Material 3, gestion d\'état et intégration REST.',
+      ),
+      SubjectModel(
+        id: 'sub_gl303',
+        code: 'GL303',
+        libelle: 'Tests Logiciels & Qualité',
+        volumeHoraire: 32,
+        coefficient: 2.5,
+        filiere: 'Génie Logiciel',
+        niveau: 'Licence 3 (L3)',
+        semestre: 'S1',
+        description:
+            'Tests unitaires, intégration continue, couverture et audit qualité.',
       ),
       SubjectModel(
         id: 'sub_iad401',
@@ -1264,6 +1276,20 @@ class CourseScheduleRepository extends ChangeNotifier {
         volumeHorairePrevu: 28,
         statut: CourseStatus.planifie,
       ),
+      CourseModel(
+        id: 'crs_06',
+        matiereId: 'sub_gl303',
+        matiereCode: 'GL303',
+        matiereLibelle: 'Tests Logiciels & Qualité',
+        classe: 'L3-GL-A',
+        groupe: 'Classe entière',
+        enseignantId: 'usr_02',
+        enseignantNom: 'Pr. Chaima Mansour',
+        filiere: 'Génie Logiciel',
+        semestre: 'S1',
+        volumeHorairePrevu: 32,
+        statut: CourseStatus.en_cours,
+      ),
     ]);
 
     final monday = _startOfWeek(DateTime.now());
@@ -1401,7 +1427,79 @@ class CourseScheduleRepository extends ChangeNotifier {
         statut: SessionStatus.planifiee,
         notes: 'State Management & Tests Widget',
       ),
+      ScheduleSessionModel(
+        id: 'ses_08',
+        coursId: 'crs_06',
+        matiereId: 'sub_gl303',
+        matiereCode: 'GL303',
+        matiereLibelle: 'Tests Logiciels & Qualité',
+        classe: 'L3-GL-A',
+        groupe: 'Classe entière',
+        enseignantId: 'usr_02',
+        enseignantNom: 'Pr. Chaima Mansour',
+        salleId: 'room_a101',
+        salleNom: 'Salle A101',
+        date: monday.add(const Duration(days: 1)),
+        heureDebut: '10:45',
+        heureFin: '12:45',
+        typeSeance: SessionType.Examen,
+        statut: SessionStatus.confirmee,
+        notes: 'Examen surveillé : JUnit 5, Mockito & Flutter Widget Tests',
+      ),
     ]);
+  }
+
+  bool teacherMatches(String a, String b) {
+    final na = _normalizePersonName(a);
+    final nb = _normalizePersonName(b);
+    return na.isNotEmpty && na == nb;
+  }
+
+  List<CourseModel> coursesForTeacher(String teacherName) {
+    return courses
+        .where((c) => teacherMatches(c.enseignantNom, teacherName))
+        .toList();
+  }
+
+  List<ScheduleSessionModel> sessionsForTeacher(String teacherName) {
+    return _sessions
+        .where((s) =>
+            s.statut != SessionStatus.annulee &&
+            teacherMatches(s.enseignantNom, teacherName))
+        .toList();
+  }
+
+  List<SubjectModel> subjectsForTeacher(String teacherName) {
+    final allowedIds = <String>{};
+    final allowedCodes = <String>{};
+    for (final c in coursesForTeacher(teacherName)) {
+      if (c.matiereId.isNotEmpty) allowedIds.add(c.matiereId);
+      if (c.matiereCode.isNotEmpty) {
+        allowedCodes.add(c.matiereCode.trim().toUpperCase());
+      }
+    }
+    for (final s in sessionsForTeacher(teacherName)) {
+      if (s.matiereId.isNotEmpty) allowedIds.add(s.matiereId);
+      if (s.matiereCode.isNotEmpty) {
+        allowedCodes.add(s.matiereCode.trim().toUpperCase());
+      }
+    }
+    return subjects
+        .where((sub) =>
+            allowedIds.contains(sub.id) ||
+            allowedCodes.contains(sub.code.trim().toUpperCase()))
+        .toList();
+  }
+
+  List<String> classesForTeacher(String teacherName) {
+    final set = <String>{};
+    for (final c in coursesForTeacher(teacherName)) {
+      if (c.classe.isNotEmpty) set.add(c.classe);
+    }
+    for (final s in sessionsForTeacher(teacherName)) {
+      if (s.classe.isNotEmpty) set.add(s.classe);
+    }
+    return set.toList()..sort();
   }
 
   Teacher? _findLinkedTeacher(ScheduleSessionModel session) {

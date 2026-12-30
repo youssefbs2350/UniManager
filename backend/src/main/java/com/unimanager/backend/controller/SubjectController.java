@@ -1,6 +1,7 @@
 package com.unimanager.backend.controller;
 
 import com.unimanager.backend.model.Subject;
+import com.unimanager.backend.model.UserRole;
 import com.unimanager.backend.service.Module3AccessControl;
 import com.unimanager.backend.service.SubjectService;
 import jakarta.validation.Valid;
@@ -26,6 +27,7 @@ public class SubjectController {
     @GetMapping
     public ResponseEntity<List<Subject>> getAllSubjects(
             @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestHeader(value = "X-User-Identity", required = false) String userIdentity,
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String filiere,
             @RequestParam(required = false) String semestre,
@@ -33,7 +35,12 @@ public class SubjectController {
             @RequestParam(required = false, defaultValue = "code_asc") String sortBy
     ) {
         accessControl.requireNotStudent(userRole, "les matières");
-        return ResponseEntity.ok(subjectService.getAllSubjects(query, filiere, semestre, includeArchived, sortBy));
+        UserRole role = accessControl.resolveRole(userRole);
+        List<Subject> subjects = subjectService.getAllSubjects(query, filiere, semestre, includeArchived, sortBy);
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            subjects = subjectService.filterSubjectsForTeacher(subjects, userIdentity);
+        }
+        return ResponseEntity.ok(subjects);
     }
 
     @GetMapping("/{id}")

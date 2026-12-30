@@ -30,10 +30,59 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
 
   String _selectedClasse = 'Toutes';
   String _selectedSemestre = 'Tous';
+  String _selectedEvalType = 'Tous';
   String? _selectedStudentId;
   AbsenceStatut? _absenceStatusFilter;
 
   bool get _canManage => !_session.isStudentOnly;
+
+  List<SubjectModel> get _visibleSubjects {
+    if (_session.isTeacherOnly) {
+      return _scheduleRepo.subjectsForTeacher(_session.teacherName);
+    }
+    return _scheduleRepo.subjects;
+  }
+
+  List<String> get _teacherAllowedClasses =>
+      _scheduleRepo.classesForTeacher(_session.teacherName);
+
+  bool _isNoteVisible(NoteRecordModel n) {
+    if (_session.isStudentOnly &&
+        _session.studentId.isNotEmpty &&
+        n.studentId != _session.studentId) {
+      return false;
+    }
+    if (_session.isTeacherOnly) {
+      final allowedSubjects = _visibleSubjects;
+      final matchesCreator = n.enseignantNom != null &&
+          _scheduleRepo.teacherMatches(
+              n.enseignantNom!, _session.teacherName);
+      final matchesSubject = allowedSubjects.any((s) =>
+          (n.matiereCode != null &&
+              s.code.toUpperCase() == n.matiereCode!.toUpperCase()) ||
+          s.libelle.toLowerCase() == n.matiereNom.toLowerCase());
+      if (!matchesCreator && !matchesSubject) return false;
+    }
+    return true;
+  }
+
+  bool _isAbsenceVisible(AbsenceRecordModel a) {
+    if (_session.isStudentOnly &&
+        _session.studentId.isNotEmpty &&
+        a.studentId != _session.studentId) {
+      return false;
+    }
+    if (_session.isTeacherOnly) {
+      final allowedSubjects = _visibleSubjects;
+      final matchesCreator = a.enseignantNom != null &&
+          _scheduleRepo.teacherMatches(
+              a.enseignantNom!, _session.teacherName);
+      final matchesSubject = allowedSubjects.any(
+          (s) => s.libelle.toLowerCase() == a.matiereNom.toLowerCase());
+      if (!matchesCreator && !matchesSubject) return false;
+    }
+    return true;
+  }
 
   @override
   void initState() {
@@ -49,12 +98,17 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
 
   List<Student> get _visibleStudents {
     final all = _studentRepo.activeDirectoryStudents;
-    if (_session.isStudentOnly && _session.studentId != null) {
+    if (_session.isStudentOnly && _session.studentId.isNotEmpty) {
       final own = all.where((s) => s.id == _session.studentId).toList();
       if (own.isNotEmpty) return own;
     }
-    if (_selectedClasse == 'Toutes') return all;
-    return all.where((s) => s.classe == _selectedClasse).toList();
+    List<Student> scoped = all;
+    if (_session.isTeacherOnly) {
+      final teacherClasses = _teacherAllowedClasses;
+      scoped = all.where((s) => teacherClasses.contains(s.classe)).toList();
+    }
+    if (_selectedClasse == 'Toutes') return scoped;
+    return scoped.where((s) => s.classe == _selectedClasse).toList();
   }
 
   Student? get _activeStudent {
@@ -184,13 +238,15 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
       animation:
           Listenable.merge([_repo, _studentRepo, _scheduleRepo, _session]),
       builder: (context, _) {
-        final classes = [
-          'Toutes',
-          ...{
-            ..._studentRepo.activeDirectoryStudents.map((s) => s.classe),
-            ..._scheduleRepo.availableClasses,
-          }
-        ];
+        final classes = _session.isTeacherOnly
+            ? ['Toutes', ..._teacherAllowedClasses]
+            : [
+                'Toutes',
+                ...{
+                  ..._studentRepo.activeDirectoryStudents.map((s) => s.classe),
+                  ..._scheduleRepo.availableClasses,
+                }
+              ];
 
         return Scaffold(
           appBar: AppBar(
@@ -198,12 +254,15 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
               icon: const Icon(Icons.menu),
               onPressed: () => Scaffold.of(context).openDrawer(),
             ),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.fact_check_rounded, color: AppTheme.primaryBlue),
-                SizedBox(width: 10),
+                const Icon(Icons.fact_check_rounded, color: AppTheme.primaryBlue),
+                const SizedBox(width: 10),
                 Flexible(
-                  child: Text('Notes, Moyennes & Absences',
+                  child: Text(
+                      _session.isTeacherOnly
+                          ? 'Notes, Examens & Absences'
+                          : 'Notes, Moyennes & Absences',
                       overflow: TextOverflow.ellipsis),
                 ),
               ],
@@ -265,8 +324,10 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                       ? Icons.how_to_reg_rounded
                       : Icons.add_rounded),
                   label: Text(_tabController.index == 1
-                      ? 'Faire l\'appel (M3)'
-                      : 'Saisir une note'),
+                      ? 'Faire l\'appel'
+                      : (_session.isTeacherOnly
+                          ? 'Saisir note / examen'
+                          : 'Saisir une note')),
                 )
               : null,
           body: TabBarView(
@@ -287,18 +348,24 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
     final students = _visibleStudents;
     final activeStudent = _activeStudent;
     final filteredNotes = _repo.notes.where((n) {
-      if (_session.isStudentOnly &&
-          _session.studentId != null &&
-          n.studentId != _session.studentId) {
-        return false;
-      }
+      if (!_isNoteVisible(n)) return false;
       if (_selectedClasse != 'Toutes' && n.classe != _selectedClasse) {
         return false;
       }
       if (_selectedSemestre != 'Tous' && n.semestre != _selectedSemestre) {
         return false;
       }
-      if (activeStudent != null && n.studentId != activeStudent.id) {
+      if (_selectedEvalType != 'Tous' && n.type != _selectedEvalType) {
+        return false;
+      }
+      if (!_session.isTeacherOnly &&
+          activeStudent != null &&
+          n.studentId != activeStudent.id) {
+        return false;
+      }
+      if (_session.isTeacherOnly &&
+          _selectedStudentId != null &&
+          n.studentId != _selectedStudentId) {
         return false;
       }
       return true;
@@ -375,8 +442,34 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                     setState(() => _selectedSemestre = v ?? 'Tous'),
               ),
             ),
+            SizedBox(
+              width: 150,
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _selectedEvalType,
+                decoration: const InputDecoration(labelText: 'Évaluation'),
+                items: const ['Tous', 'Examen', 'DS', 'TP']
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    .toList(),
+                onChanged: (v) =>
+                    setState(() => _selectedEvalType = v ?? 'Tous'),
+              ),
+            ),
           ],
         ),
+        if (_session.isTeacherOnly) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: _visibleSubjects
+                .map((sub) => Chip(
+                      avatar: const Icon(Icons.menu_book_outlined, size: 15),
+                      label: Text('${sub.code} • ${sub.libelle}'),
+                    ))
+                .toList(),
+          ),
+        ],
         const SizedBox(height: 16),
         if (activeStudent != null)
           Card(
@@ -438,7 +531,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                         icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                         label: const Text('Relevé PDF'),
                       ),
-                      if (_canManage)
+                      if (_session.canManageCoursesAndSchedule)
                         ElevatedButton.icon(
                           onPressed: () => _publishToModule1(activeStudent),
                           icon: const Icon(Icons.sync_rounded, size: 18),
@@ -522,11 +615,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
 
   Widget _buildAbsencesTab(List<String> classes) {
     final filtered = _repo.absences.where((a) {
-      if (_session.isStudentOnly &&
-          _session.studentId != null &&
-          a.studentId != _session.studentId) {
-        return false;
-      }
+      if (!_isAbsenceVisible(a)) return false;
       if (_selectedClasse != 'Toutes' && a.classe != _selectedClasse) {
         return false;
       }
@@ -773,23 +862,30 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
   }
 
   Future<void> _showNoteDialog({NoteRecordModel? noteToEdit}) async {
-    final students = _studentRepo.activeDirectoryStudents;
-    final subjects = _scheduleRepo.subjects;
-    if (students.isEmpty) return;
+    final students = _visibleStudents;
+    final subjects = _visibleSubjects;
+    if (students.isEmpty || subjects.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Aucune matière ou classe assignée à cet enseignant pour saisir une note/examen.'),
+          backgroundColor: AppTheme.statusSuspended,
+        ),
+      );
+      return;
+    }
 
     Student selectedStudent = noteToEdit != null
         ? students.firstWhere((s) => s.id == noteToEdit.studentId,
             orElse: () => students.first)
         : (_activeStudent ?? students.first);
-    String matiereNom = noteToEdit?.matiereNom ??
-        (subjects.isNotEmpty ? subjects.first.libelle : 'Architecture Microservices');
-    String? matiereCode = noteToEdit?.matiereCode ??
-        (subjects.isNotEmpty ? subjects.first.code : 'GL301');
+    String matiereNom = noteToEdit?.matiereNom ?? subjects.first.libelle;
+    String? matiereCode = noteToEdit?.matiereCode ?? subjects.first.code;
     final valeurCtrl = TextEditingController(
         text: noteToEdit != null ? noteToEdit.valeur.toString() : '14.5');
     final coefCtrl = TextEditingController(
         text: noteToEdit != null ? noteToEdit.coefficient.toString() : '2.0');
-    String type = noteToEdit?.type ?? 'DS';
+    String type = noteToEdit?.type ?? 'Examen';
     String semestre = noteToEdit?.semestre ?? 'S1';
 
     await showDialog<void>(
@@ -950,13 +1046,17 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
   }
 
   Future<void> _showRollCallDialog() async {
-    final sessions = _scheduleRepo.sessions
-        .where((s) => s.statut != SessionStatus.annulee)
-        .toList();
+    final sessions = _session.isTeacherOnly
+        ? _scheduleRepo.sessionsForTeacher(_session.teacherName)
+        : _scheduleRepo.sessions
+            .where((s) => s.statut != SessionStatus.annulee)
+            .toList();
     if (sessions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Aucune séance disponible dans le Planning (Module 3).'),
+        SnackBar(
+          content: Text(_session.isTeacherOnly
+              ? 'Aucune séance planifiée pour ${_session.teacherName}.'
+              : 'Aucune séance disponible dans le Planning (Module 3).'),
         ),
       );
       return;

@@ -113,9 +113,10 @@ class UserSessionController extends ChangeNotifier {
       _role == UserRole.administrateur ||
       _role == UserRole.responsablePedagogique;
 
-  bool get canViewSubjects => _role != UserRole.etudiant;
+  bool get canViewSubjects =>
+      _role != UserRole.etudiant && _role != UserRole.enseignant;
   bool get canViewCourses => _role != UserRole.etudiant;
-  bool get canViewRooms => _role != UserRole.etudiant;
+  bool get canViewRooms => canManageCoursesAndSchedule;
 
   bool get canViewConflictsAndGenerate => canManageCoursesAndSchedule;
 

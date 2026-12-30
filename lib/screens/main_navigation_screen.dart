@@ -28,9 +28,30 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
+    _enforceRoleLandingTab();
+    _sessionController.addListener(_onSessionRoleChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _authRepo.refreshFilieres();
     });
+  }
+
+  @override
+  void dispose() {
+    _sessionController.removeListener(_onSessionRoleChanged);
+    super.dispose();
+  }
+
+  void _onSessionRoleChanged() {
+    if (!mounted) return;
+    _enforceRoleLandingTab();
+    setState(() {});
+  }
+
+  void _enforceRoleLandingTab() {
+    if (_sessionController.isTeacherOnly &&
+        !const [4, 3, 6, 1].contains(_currentIndex)) {
+      _currentIndex = 4; // Notes, Examens & Absences par défaut pour l'enseignant
+    }
   }
 
   final List<Map<String, dynamic>> _modules = [
@@ -111,8 +132,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return AnimatedBuilder(
       animation: Listenable.merge([_sessionController, _authRepo]),
       builder: (context, _) {
+        final bool isTeacher = _sessionController.isTeacherOnly;
+        final List<int> teacherTabs = const [4, 3, 6, 1];
+        final int effectiveIndex =
+            (isTeacher && !teacherTabs.contains(_currentIndex))
+                ? 4
+                : _currentIndex;
+
         Widget currentBody;
-        switch (_currentIndex) {
+        switch (effectiveIndex) {
           case 0:
             currentBody = const StudentListScreen();
             break;
@@ -137,19 +165,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             currentBody = const ReclamationModuleScreen();
             break;
           default:
-            currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
+            currentBody = _buildPartnerModulePlaceholder(_modules[effectiveIndex]);
         }
 
-        final navSelectedIndex = _currentIndex < 4
-            ? _currentIndex
-            : (_currentIndex == 5 ? 4 : 4);
+        final navSelectedIndex = isTeacher
+            ? teacherTabs.indexOf(effectiveIndex).clamp(0, 3)
+            : (effectiveIndex < 4
+                ? effectiveIndex
+                : (effectiveIndex == 5 ? 4 : 4));
         final mustChangePwd = _authRepo.currentUser?.mustChangePassword == true;
 
         return Scaffold(
           drawer: _buildAppDrawer(),
           body: Column(
             children: [
-              if (mustChangePwd && _currentIndex != 5)
+              if (mustChangePwd && effectiveIndex != 5)
                 MaterialBanner(
                   backgroundColor:
                       AppTheme.statusSuspended.withValues(alpha: 0.15),
@@ -172,40 +202,71 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: navSelectedIndex,
             onDestinationSelected: (index) {
-              setState(() => _currentIndex = index == 4 ? 5 : index);
+              if (isTeacher) {
+                setState(() => _currentIndex = teacherTabs[index]);
+              } else {
+                setState(() => _currentIndex = index == 4 ? 5 : index);
+              }
             },
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.people_outline),
-                selectedIcon:
-                    Icon(Icons.people, color: AppTheme.secondaryCyan),
-                label: 'Étudiants',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.auto_awesome_outlined),
-                selectedIcon:
-                    Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
-                label: 'IA',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.badge_outlined),
-                selectedIcon:
-                    Icon(Icons.badge, color: AppTheme.secondaryCyan),
-                label: 'Enseignants',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.calendar_today_outlined),
-                selectedIcon:
-                    Icon(Icons.calendar_today, color: AppTheme.secondaryCyan),
-                label: 'Planning',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.admin_panel_settings_outlined),
-                selectedIcon: Icon(Icons.admin_panel_settings,
-                    color: AppTheme.secondaryCyan),
-                label: 'Admin',
-              ),
-            ],
+            destinations: isTeacher
+                ? const [
+                    NavigationDestination(
+                      icon: Icon(Icons.fact_check_outlined),
+                      selectedIcon:
+                          Icon(Icons.fact_check, color: AppTheme.secondaryCyan),
+                      label: 'Notes & Abs.',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.calendar_today_outlined),
+                      selectedIcon: Icon(Icons.calendar_today,
+                          color: AppTheme.secondaryCyan),
+                      label: 'Mes Séances',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.support_agent_outlined),
+                      selectedIcon: Icon(Icons.support_agent,
+                          color: AppTheme.secondaryCyan),
+                      label: 'Réclamations',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.auto_awesome_outlined),
+                      selectedIcon: Icon(Icons.auto_awesome,
+                          color: AppTheme.secondaryCyan),
+                      label: 'IA',
+                    ),
+                  ]
+                : const [
+                    NavigationDestination(
+                      icon: Icon(Icons.people_outline),
+                      selectedIcon:
+                          Icon(Icons.people, color: AppTheme.secondaryCyan),
+                      label: 'Étudiants',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.auto_awesome_outlined),
+                      selectedIcon:
+                          Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
+                      label: 'IA',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.badge_outlined),
+                      selectedIcon:
+                          Icon(Icons.badge, color: AppTheme.secondaryCyan),
+                      label: 'Enseignants',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.calendar_today_outlined),
+                      selectedIcon:
+                          Icon(Icons.calendar_today, color: AppTheme.secondaryCyan),
+                      label: 'Planning',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.admin_panel_settings_outlined),
+                      selectedIcon: Icon(Icons.admin_panel_settings,
+                          color: AppTheme.secondaryCyan),
+                      label: 'Admin',
+                    ),
+                  ],
           ),
         );
       },
@@ -352,6 +413,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 ),
                 const SizedBox(height: 10),
                 ...List.generate(_modules.length, (i) {
+                  if (_sessionController.isTeacherOnly &&
+                      !const [4, 3, 6, 1].contains(i)) {
+                    return const SizedBox.shrink();
+                  }
                   final m = _modules[i];
                   final isSelected = _currentIndex == i;
                   return Card(

@@ -92,9 +92,10 @@ public class ScheduleSessionService {
         }
 
         if (enseignant != null && !enseignant.isBlank() && !"Tous".equalsIgnoreCase(enseignant)) {
-            String targetTeacher = enseignant.trim();
+            String targetTeacher = normalizePersonName(enseignant);
             sessions = sessions.stream()
-                    .filter(s -> s.getEnseignantNom() != null && targetTeacher.equalsIgnoreCase(s.getEnseignantNom().trim()))
+                    .filter(s -> s.getEnseignantNom() != null
+                            && normalizePersonName(s.getEnseignantNom()).equals(targetTeacher))
                     .toList();
         }
 

@@ -27,7 +27,7 @@ class TimetableModuleScreen extends StatefulWidget {
 }
 
 class _TimetableModuleScreenState extends State<TimetableModuleScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _tabController;
   final CourseScheduleRepository _repo = CourseScheduleRepository();
   final StudentRepository _studentRepo = StudentRepository();
@@ -39,7 +39,7 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
       return const [_Module3Tab.planning];
     }
     if (_session.isTeacherOnly) {
-      return const [_Module3Tab.planning, _Module3Tab.courses, _Module3Tab.rooms];
+      return const [_Module3Tab.planning, _Module3Tab.courses];
     }
     return const [
       _Module3Tab.planning,
@@ -80,10 +80,25 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    _session.addListener(_onSessionChanged);
+  }
+
+  void _onSessionChanged() {
+    if (!mounted) return;
+    final desired = _activeTabs.length;
+    if (_tabController.length != desired) {
+      _tabController.dispose();
+      _tabController = TabController(length: desired, vsync: this);
+      _tabController.addListener(() {
+        if (mounted) setState(() {});
+      });
+    }
+    setState(() {});
   }
 
   @override
   void dispose() {
+    _session.removeListener(_onSessionChanged);
     _tabController.dispose();
     _subjectSearchCtrl.dispose();
     _courseSearchCtrl.dispose();
@@ -1401,9 +1416,8 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
     );
     final filtered = _session.isTeacherOnly
         ? baseFiltered
-            .where((c) =>
-                c.enseignantNom.trim().toLowerCase() ==
-                _session.teacherName.trim().toLowerCase())
+            .where((c) => _repo.teacherMatches(
+                c.enseignantNom, _session.teacherName))
             .toList()
         : baseFiltered;
 

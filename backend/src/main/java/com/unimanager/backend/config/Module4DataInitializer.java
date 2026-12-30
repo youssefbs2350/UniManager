@@ -27,6 +27,9 @@ public class Module4DataInitializer {
                         new NoteRecord("not_06", "std_06", "Amina Berrada", "MSI401", "Gouvernance & Urbanisation SI", "M1-MSI", 14.25, 2.0, "TP", "S1", "2025-2026", 1, LocalDate.now().minusDays(4), "Dr. Salma Alaoui")
                 ));
             }
+            if (!noteRepo.existsById("not_07")) {
+                noteRepo.save(new NoteRecord("not_07", "std_01", "Yasmine Benali", "GL303", "Tests Logiciels & Qualité", "L3-GL-A", 16.0, 2.5, "Examen", "S1", "2025-2026", 3, LocalDate.now().minusDays(2), "Pr. Chaima Mansour"));
+            }
 
             if (absenceRepo.count() == 0) {
                 absenceRepo.saveAll(List.of(
@@ -35,6 +38,9 @@ public class Module4DataInitializer {
                         new AbsenceRecord("abs_03", "std_05", "Mehdi Chraibi", "ses_02", "Développement Mobile Flutter", "L2-GL-B", LocalDate.now().minusDays(2), "10:45 - 12:45", "en_attente", "Justification transport déposée", "Pr. Youssef El Fassi"),
                         new AbsenceRecord("abs_04", "std_03", "Salma Tazi", "ses_05", "Administration Systèmes Linux", "L2-SRI", LocalDate.now().minusDays(3), "10:45 - 12:45", "non_justifiee", null, "Ing. Hicham Berrada")
                 ));
+            }
+            if (!absenceRepo.existsById("abs_05")) {
+                absenceRepo.save(new AbsenceRecord("abs_05", "std_01", "Yasmine Benali", "ses_08", "Tests Logiciels & Qualité", "L3-GL-A", LocalDate.now().minusDays(1), "10:45 - 12:45", "non_justifiee", null, "Pr. Chaima Mansour"));
             }
         };
     }

@@ -57,7 +57,8 @@ public class TimetableController {
         String effectiveSalleId = salleId;
 
         if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
-            if (enseignant != null && !enseignant.isBlank() && !enseignant.trim().equalsIgnoreCase(userIdentity.trim())) {
+            if (enseignant != null && !enseignant.isBlank()
+                    && !normalizeTeacherIdentity(enseignant).equals(normalizeTeacherIdentity(userIdentity))) {
                 throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez consulter que vos propres séances.");
             }
             effectiveTeacher = userIdentity.trim();
@@ -156,7 +157,7 @@ public class TimetableController {
             @RequestParam(required = false) String heureDebut,
             @RequestParam(required = false) String heureFin
     ) {
-        accessControl.requireNotStudent(userRole, "les disponibilités des salles");
+        accessControl.requireScheduleManager(userRole, "consulter l'occupation des salles");
         return ResponseEntity.ok(sessionService.getRoomsHourlyAvailability(date, heureDebut, heureFin));
     }
 
@@ -240,5 +241,13 @@ public class TimetableController {
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + baseFileName + "_" + safeSlug + ".pdf\"")
                 .body(pdf);
+    }
+
+    private String normalizeTeacherIdentity(String raw) {
+        if (raw == null) return "";
+        return raw.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("\\b(dr|pr|m|mme|mlle|mcf|ma|asst|exp)\\b\\.?", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 }
