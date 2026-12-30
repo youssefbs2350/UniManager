@@ -26,6 +26,8 @@ void main() {
     await tester.pumpWidget(const UniManagerApp());
     expect(find.byType(UniManagerApp), findsOneWidget);
     expect(find.byType(UniManagerLogo), findsOneWidget);
+    expect(find.textContaining('Responsable :'), findsNothing);
+    expect(find.textContaining('Module 1 :'), findsNothing);
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
@@ -42,6 +44,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Gestion des Étudiants'), findsOneWidget);
+    expect(find.text('Déconnexion'), findsOneWidget);
 
     // Ouvrir une fiche étudiant
     await tester.tap(find.text('Yasmine Benali'));

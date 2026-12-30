@@ -156,19 +156,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Module 1 : Gestion des étudiants',
+                      'Chargement de votre espace...',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Colors.white.withOpacity(0.85),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Équipe de 6 personnes • Responsable : Youssef',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withOpacity(0.55),
                       ),
                     ),
                   ],

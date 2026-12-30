@@ -184,11 +184,67 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     ? effectiveIndex
                     : (effectiveIndex == 5 ? 4 : 4)));
         final mustChangePwd = _authRepo.currentUser?.mustChangePassword == true;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final activeUser = _authRepo.currentUser;
+        final roleLabel = activeUser?.role.label ?? _sessionController.roleLabel;
 
         return Scaffold(
           drawer: _buildAppDrawer(),
           body: Column(
             children: [
+              Container(
+                color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: SafeArea(
+                  bottom: false,
+                  child: Row(
+                    children: [
+                      Icon(
+                        _sessionController.role.icon,
+                        size: 16,
+                        color: _sessionController.role.color,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${activeUser?.fullName ?? _sessionController.activeDisplayName} • $roleLabel',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppTheme.statusError,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.logout_rounded, size: 16),
+                        label: const Text(
+                          'Déconnexion',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: () {
+                          _authRepo.logout();
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                                builder: (_) => const LoginScreen()),
+                            (route) => false,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
               if (mustChangePwd && effectiveIndex != 5)
                 MaterialBanner(
                   backgroundColor:

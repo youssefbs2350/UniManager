@@ -44,6 +44,8 @@ void main() {
     // Basculer sur les 4 onglets du Module 3
     await tester.tap(find.text('Matières'));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -150));
+    await tester.pumpAndSettle();
     expect(find.text('GL301'), findsOneWidget);
 
     await tester.tap(find.text('Cours'));
