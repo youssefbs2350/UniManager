@@ -3,11 +3,13 @@ package com.unimanager.backend.service;
 import com.unimanager.backend.model.Room;
 import com.unimanager.backend.model.RoomType;
 import com.unimanager.backend.model.ScheduleSession;
+import com.unimanager.backend.model.SessionStatus;
 import com.unimanager.backend.repository.RoomMongoRepository;
 import com.unimanager.backend.repository.ScheduleSessionMongoRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -88,6 +90,20 @@ public class RoomService {
             throw new IllegalArgumentException("La capacité d'une salle doit être supérieure à 0.");
         }
 
+        List<ScheduleSession> linkedSessions = sessionRepository.findBySalleId(id);
+        if (!updated.isDisponible()) {
+            LocalDate today = LocalDate.now();
+            long activeUpcoming = linkedSessions.stream()
+                    .filter(s -> s.getStatut() != SessionStatus.annulee)
+                    .filter(s -> s.getDate() != null && !s.getDate().isBefore(today))
+                    .count();
+            if (activeUpcoming > 0) {
+                throw new IllegalArgumentException(
+                        "Impossible de marquer la salle indisponible : " + activeUpcoming +
+                        " séance(s) active(s) y sont planifiées. Annulez ou déplacez ces séances au préalable.");
+            }
+        }
+
         existing.setCode(cleanCode);
         existing.setNom(updated.getNom().trim());
         existing.setBatiment(updated.getBatiment().trim());
@@ -99,7 +115,6 @@ public class RoomService {
 
         Room saved = repository.save(existing);
 
-        List<ScheduleSession> linkedSessions = sessionRepository.findBySalleId(id);
         if (!linkedSessions.isEmpty()) {
             linkedSessions.forEach(s -> s.setSalleNom(saved.getNom()));
             sessionRepository.saveAll(linkedSessions);

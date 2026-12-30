@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import '../models/course_schedule_models.dart';
+import '../models/teacher_model.dart';
 import 'api_config.dart';
 import 'course_schedule_api_service.dart';
 import 'student_api_service.dart';
 import 'student_repository.dart';
+import 'teacher_repository.dart';
 
 class CourseScheduleRepository extends ChangeNotifier {
   static final CourseScheduleRepository _instance =
@@ -110,6 +112,9 @@ class CourseScheduleRepository extends ChangeNotifier {
       'Dr. Salma Alaoui',
       'Pr. Amine Chraibi',
     };
+    for (final t in TeacherRepository().activeDirectoryTeachers) {
+      set.add(t.displayName);
+    }
     for (final c in _courses) {
       if (c.enseignantNom.isNotEmpty) set.add(c.enseignantNom);
     }
@@ -217,6 +222,19 @@ class CourseScheduleRepository extends ChangeNotifier {
     if (room != null && !room.disponible) {
       messages.add(
           'La salle ${room.nom} est marquée indisponible (maintenance/fermée).');
+    }
+
+    // Vérification croisée avec le module Enseignants (Module 2)
+    final matchedTeacher = _findLinkedTeacher(candidate);
+    if (matchedTeacher != null) {
+      if (matchedTeacher.statut != TeacherStatus.actif) {
+        messages.add(
+            'Enseignant indisponible : ${matchedTeacher.displayName} a le statut "${matchedTeacher.statut.label}".');
+      } else if (_hasTeacherSlotUnavailability(
+          matchedTeacher, candidate.date, start, end)) {
+        messages.add(
+            'Indisponibilité déclarée (Module Enseignants) : ${matchedTeacher.displayName} est indisponible sur ${candidate.heureDebut}-${candidate.heureFin}.');
+      }
     }
 
     for (final other in _sessions) {
@@ -398,6 +416,20 @@ class CourseScheduleRepository extends ChangeNotifier {
     final code = room.code.trim().toUpperCase();
     if (room.capacite <= 0) {
       throw Exception('La capacité doit être supérieure à 0.');
+    }
+    if (!room.disponible) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final activeUpcoming = _sessions
+          .where((s) =>
+              s.salleId == room.id &&
+              s.statut != SessionStatus.annulee &&
+              !DateTime(s.date.year, s.date.month, s.date.day).isBefore(today))
+          .length;
+      if (activeUpcoming > 0) {
+        throw Exception(
+            'Impossible de marquer la salle indisponible : $activeUpcoming séance(s) active(s) y sont planifiées.');
+      }
     }
     if (_rooms.any((r) =>
         r.id != room.id && !r.archived && r.code.toUpperCase() == code)) {
@@ -1370,5 +1402,54 @@ class CourseScheduleRepository extends ChangeNotifier {
         notes: 'State Management & Tests Widget',
       ),
     ]);
+  }
+
+  Teacher? _findLinkedTeacher(ScheduleSessionModel session) {
+    final teachers = TeacherRepository().activeDirectoryTeachers;
+    if (session.enseignantId != null && session.enseignantId!.isNotEmpty) {
+      final byId =
+          teachers.where((t) => t.id == session.enseignantId).firstOrNull;
+      if (byId != null) return byId;
+    }
+    final normTarget = _normalizePersonName(session.enseignantNom);
+    if (normTarget.isEmpty) return null;
+    return teachers.where((t) {
+      final f1 = _normalizePersonName(t.nomComplet);
+      final f2 = _normalizePersonName('${t.nom} ${t.prenom}');
+      final f3 = _normalizePersonName(t.displayName);
+      return f1 == normTarget || f2 == normTarget || f3 == normTarget;
+    }).firstOrNull;
+  }
+
+  String _normalizePersonName(String raw) {
+    return raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'\b(dr|pr|m|mme|mlle|mcf|ma|asst|exp)\b\.?'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  bool _hasTeacherSlotUnavailability(
+      Teacher teacher, DateTime date, int startMin, int endMin) {
+    const weekdays = {
+      DateTime.monday: 'Lundi',
+      DateTime.tuesday: 'Mardi',
+      DateTime.wednesday: 'Mercredi',
+      DateTime.thursday: 'Jeudi',
+      DateTime.friday: 'Vendredi',
+      DateTime.saturday: 'Samedi',
+      DateTime.sunday: 'Dimanche',
+    };
+    final dayFr = weekdays[date.weekday] ?? '';
+    for (final entry in teacher.availabilities.entries) {
+      if (entry.value != AvailabilityState.indisponible) continue;
+      if (!entry.key.startsWith('${dayFr}_')) continue;
+      final bounds = entry.key.substring(dayFr.length + 1).split('-');
+      if (bounds.length != 2) continue;
+      final uStart = _toMinutes(bounds[0].trim());
+      final uEnd = _toMinutes(bounds[1].trim());
+      if (startMin < uEnd && endMin > uStart) return true;
+    }
+    return false;
   }
 }

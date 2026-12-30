@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
 import 'package:unimanager/models/teacher_model.dart';
+import 'package:unimanager/screens/login_screen.dart';
 import 'package:unimanager/screens/teacher_analytics_screen.dart';
 import 'package:unimanager/screens/teacher_detail_screen.dart';
 import 'package:unimanager/screens/teacher_list_screen.dart';
 import 'package:unimanager/services/api_config.dart';
+import 'package:unimanager/services/auth_repository.dart';
 import 'package:unimanager/services/teacher_repository.dart';
 
 void main() {
@@ -15,9 +17,17 @@ void main() {
 
   testWidgets('Teacher module navigation & advanced screens smoke test',
       (WidgetTester tester) async {
+    AuthRepository().logout();
     await tester.pumpWidget(const UniManagerApp());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+
+    if (find.byType(LoginScreen).evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.text('Administrateur'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Administrateur'));
+      await tester.pumpAndSettle();
+    }
 
     // Aller vers l'onglet Enseignants
     await tester.tap(find.text('Enseignants'));

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/student_model.dart';
 import 'api_config.dart';
+import 'auth_repository.dart';
 import 'student_api_service.dart';
 
 class StudentRepository extends ChangeNotifier {
@@ -44,13 +45,21 @@ class StudentRepository extends ChangeNotifier {
   int get alternantCount =>
       activeDirectoryStudents.where((s) => s.studentType == StudentType.alternant).length;
 
-  List<String> get availableFilieres => [
-        'Génie Logiciel',
-        'Intelligence Artificielle & Data',
-        'Systèmes & Réseaux Informatiques',
-        'Cybersécurité',
-        'Management des SI',
-      ];
+  List<String> get availableFilieres {
+    final set = <String>{
+      'Génie Logiciel',
+      'Intelligence Artificielle & Data',
+      'Systèmes & Réseaux Informatiques',
+      'Cybersécurité',
+      'Management des SI',
+    };
+    for (final f in AuthRepository().filieres) {
+      if (f.nom.trim().isNotEmpty) {
+        set.add(f.nom.trim());
+      }
+    }
+    return set.toList();
+  }
 
   List<String> get availableNiveaux => [
         'Licence 1 (L1)',

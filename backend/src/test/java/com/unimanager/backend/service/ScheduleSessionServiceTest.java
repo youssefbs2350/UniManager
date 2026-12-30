@@ -30,6 +30,8 @@ class ScheduleSessionServiceTest {
     private CourseMongoRepository courseRepo;
     @Mock
     private StudentMongoRepository studentRepo;
+    @Mock
+    private TeacherMongoRepository teacherRepo;
 
     private ScheduleSessionService service;
     private Subject subject;
@@ -37,7 +39,7 @@ class ScheduleSessionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ScheduleSessionService(sessionRepo, subjectRepo, roomRepo, courseRepo, studentRepo);
+        service = new ScheduleSessionService(sessionRepo, subjectRepo, roomRepo, courseRepo, studentRepo, teacherRepo);
 
         subject = new Subject();
         subject.setId("sub_gl301");
@@ -212,5 +214,36 @@ class ScheduleSessionServiceTest {
         String csvText = new String(csvBytes);
         assertTrue(csvText.contains("GL301"));
         assertTrue(csvText.contains("L3-GL-A"));
+    }
+
+    @Test
+    void shouldDetectTeacherUnavailabilityFromTeacherModule() {
+        LocalDate friday = LocalDate.of(2026, 12, 18); // Friday -> Vendredi
+        Teacher teacher = new Teacher();
+        teacher.setId("tch_01");
+        teacher.setMatricule("ENS_GL_PERM_0001");
+        teacher.setPrenom("Nadia");
+        teacher.setNom("Ben Salem");
+        teacher.setStatut(TeacherStatus.actif);
+        teacher.setAvailabilities(Map.of("Vendredi_14:00-16:00", AvailabilityState.indisponible));
+
+        when(teacherRepo.findByArchivedFalse()).thenReturn(List.of(teacher));
+        when(sessionRepo.findByDate(friday)).thenReturn(List.of());
+
+        ScheduleSession candidate = new ScheduleSession();
+        candidate.setMatiereId("sub_gl301");
+        candidate.setSalleId("room_a101");
+        candidate.setClasse("L3-GL-A");
+        candidate.setEnseignantNom("Dr. Nadia Ben Salem");
+        candidate.setDate(friday);
+        candidate.setHeureDebut("14:00");
+        candidate.setHeureFin("16:00");
+
+        Map<String, Object> report = service.checkConflicts(candidate, null);
+        assertTrue(Boolean.TRUE.equals(report.get("hasConflict")));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> teacherConflicts = (List<Map<String, Object>>) report.get("teacherConflicts");
+        assertEquals(1, teacherConflicts.size());
+        assertEquals("ENSEIGNANT_DISPONIBILITE", teacherConflicts.get(0).get("type"));
     }
 }

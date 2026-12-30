@@ -7,6 +7,7 @@ import 'admin_auth_screen.dart';
 import 'ai_assistant_screen.dart';
 import 'login_screen.dart';
 import 'module3/timetable_module_screen.dart';
+import 'module4/notes_absences_screen.dart';
 import 'reclamation_module_screen.dart';
 import 'student_list_screen.dart';
 import 'teacher_list_screen.dart';
@@ -27,7 +28,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
-    _authRepo.refreshFilieres();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _authRepo.refreshFilieres();
+    });
   }
 
   final List<Map<String, dynamic>> _modules = [
@@ -123,6 +126,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             currentBody = TimetableModuleScreen(
               key: ValueKey(_sessionController.role),
             );
+            break;
+          case 4:
+            currentBody = const NotesAbsencesScreen();
             break;
           case 5:
             currentBody = const AdminAuthScreen();

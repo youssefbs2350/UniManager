@@ -2,6 +2,7 @@ package com.unimanager.backend.service;
 
 import com.unimanager.backend.model.*;
 import com.unimanager.backend.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
@@ -19,6 +20,7 @@ public class ScheduleSessionService {
     private final RoomMongoRepository roomRepository;
     private final CourseMongoRepository courseRepository;
     private final StudentMongoRepository studentRepository;
+    private final TeacherMongoRepository teacherRepository;
 
     public ScheduleSessionService(
             ScheduleSessionMongoRepository sessionRepository,
@@ -27,11 +29,24 @@ public class ScheduleSessionService {
             CourseMongoRepository courseRepository,
             StudentMongoRepository studentRepository
     ) {
+        this(sessionRepository, subjectRepository, roomRepository, courseRepository, studentRepository, null);
+    }
+
+    @Autowired
+    public ScheduleSessionService(
+            ScheduleSessionMongoRepository sessionRepository,
+            SubjectMongoRepository subjectRepository,
+            RoomMongoRepository roomRepository,
+            CourseMongoRepository courseRepository,
+            StudentMongoRepository studentRepository,
+            TeacherMongoRepository teacherRepository
+    ) {
         this.sessionRepository = sessionRepository;
         this.subjectRepository = subjectRepository;
         this.roomRepository = roomRepository;
         this.courseRepository = courseRepository;
         this.studentRepository = studentRepository;
+        this.teacherRepository = teacherRepository;
     }
 
     public List<ScheduleSession> getSessions(
@@ -207,6 +222,43 @@ public class ScheduleSessionService {
                 );
                 messages.add(msg);
                 classConflicts.add(toConflictEntry("CLASSE", msg, other));
+            }
+        }
+
+        // Vérification croisée avec le module Enseignants (statut & disponibilités hebdomadaires)
+        Teacher linkedTeacher = resolveTeacher(candidate);
+        if (linkedTeacher != null) {
+            if (candidate.getEnseignantId() == null || candidate.getEnseignantId().isBlank()) {
+                candidate.setEnseignantId(linkedTeacher.getId());
+            }
+            if (linkedTeacher.getStatut() != TeacherStatus.actif) {
+                String msg = String.format(
+                        "Enseignant indisponible (%s) : %s %s a le statut '%s'.",
+                        linkedTeacher.getMatricule(),
+                        linkedTeacher.getPrenom(),
+                        linkedTeacher.getNom(),
+                        linkedTeacher.getStatut().name()
+                );
+                messages.add(msg);
+                teacherConflicts.add(Map.of(
+                        "type", "ENSEIGNANT_STATUT",
+                        "message", msg,
+                        "teacherId", linkedTeacher.getId()
+                ));
+            } else if (candidate.getDate() != null && hasTeacherSlotUnavailability(linkedTeacher, candidate.getDate(), start, end)) {
+                String msg = String.format(
+                        "Indisponibilité déclarée (Module Enseignants) : %s %s est marqué(e) indisponible sur le créneau %s - %s.",
+                        linkedTeacher.getPrenom(),
+                        linkedTeacher.getNom(),
+                        candidate.getHeureDebut(),
+                        candidate.getHeureFin()
+                );
+                messages.add(msg);
+                teacherConflicts.add(Map.of(
+                        "type", "ENSEIGNANT_DISPONIBILITE",
+                        "message", msg,
+                        "teacherId", linkedTeacher.getId()
+                ));
             }
         }
 
@@ -602,6 +654,65 @@ public class ScheduleSessionService {
             String uEndStr = Objects.toString(item.get("heureFin"), "23:59");
             if (timesOverlap(sStart, sEnd, parseTime(uStartStr, "uStart"), parseTime(uEndStr, "uEnd"))) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    private Teacher resolveTeacher(ScheduleSession session) {
+        if (teacherRepository == null) return null;
+        if (session.getEnseignantId() != null && !session.getEnseignantId().isBlank()) {
+            Optional<Teacher> byId = teacherRepository.findById(session.getEnseignantId());
+            if (byId.isPresent()) return byId.get();
+        }
+        String name = session.getEnseignantNom();
+        if (name == null || name.isBlank()) return null;
+        String normTarget = normalizePersonName(name);
+        return teacherRepository.findByArchivedFalse().stream()
+                .filter(t -> {
+                    String full1 = normalizePersonName(t.getPrenom() + " " + t.getNom());
+                    String full2 = normalizePersonName(t.getNom() + " " + t.getPrenom());
+                    return full1.equals(normTarget) || full2.equals(normTarget);
+                })
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String normalizePersonName(String raw) {
+        return raw.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(dr|pr|m|mme|mlle)\\b\\.?", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private boolean hasTeacherSlotUnavailability(Teacher teacher, LocalDate date, LocalTime start, LocalTime end) {
+        if (teacher.getAvailabilities() == null || teacher.getAvailabilities().isEmpty()) {
+            return false;
+        }
+        String dayPrefix = switch (date.getDayOfWeek()) {
+            case MONDAY -> "Lundi";
+            case TUESDAY -> "Mardi";
+            case WEDNESDAY -> "Mercredi";
+            case THURSDAY -> "Jeudi";
+            case FRIDAY -> "Vendredi";
+            case SATURDAY -> "Samedi";
+            case SUNDAY -> "Dimanche";
+        };
+        for (Map.Entry<String, AvailabilityState> entry : teacher.getAvailabilities().entrySet()) {
+            if (entry.getValue() != AvailabilityState.indisponible) continue;
+            String key = entry.getKey();
+            if (key == null || !key.startsWith(dayPrefix + "_")) continue;
+            String slotPart = key.substring((dayPrefix + "_").length());
+            String[] bounds = slotPart.split("-");
+            if (bounds.length != 2) continue;
+            try {
+                LocalTime uStart = LocalTime.parse(bounds[0].trim());
+                LocalTime uEnd = LocalTime.parse(bounds[1].trim());
+                if (timesOverlap(start, end, uStart, uEnd)) {
+                    return true;
+                }
+            } catch (DateTimeParseException ignored) {
+                // Ignorer clé mal formée
             }
         }
         return false;

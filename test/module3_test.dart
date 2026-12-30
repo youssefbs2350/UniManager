@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
 import 'package:unimanager/models/course_schedule_models.dart';
+import 'package:unimanager/screens/login_screen.dart';
 import 'package:unimanager/screens/module3/room_architecture_view.dart';
 import 'package:unimanager/screens/module3/timetable_module_screen.dart';
 import 'package:unimanager/services/api_config.dart';
+import 'package:unimanager/services/auth_repository.dart';
 import 'package:unimanager/services/course_schedule_repository.dart';
 import 'package:unimanager/services/timetable_export_helper.dart';
 import 'package:unimanager/services/user_session_controller.dart';
@@ -16,9 +18,17 @@ void main() {
 
   testWidgets('Module 3 UI navigation & tabs smoke test',
       (WidgetTester tester) async {
+    AuthRepository().logout();
     await tester.pumpWidget(const UniManagerApp());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+
+    if (find.byType(LoginScreen).evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.text('Administrateur'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Administrateur'));
+      await tester.pumpAndSettle();
+    }
 
     // Naviguer vers l'onglet Planning (Module 3)
     await tester.tap(find.text('Planning'));
@@ -204,13 +214,23 @@ void main() {
   testWidgets('Module 3 UI adapts tabs and actions to active user role',
       (WidgetTester tester) async {
     final session = UserSessionController();
-    session.setRole(UserRole.etudiant);
+    AuthRepository().logout();
 
     await tester.pumpWidget(const UniManagerApp());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
+    if (find.byType(LoginScreen).evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.text('Administrateur'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Administrateur'));
+      await tester.pumpAndSettle();
+    }
+
     await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+
+    session.setRole(UserRole.etudiant);
     await tester.pumpAndSettle();
 
     // L'étudiant voit uniquement 'Mon Emploi' et aucun bouton de création

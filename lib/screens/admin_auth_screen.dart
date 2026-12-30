@@ -34,12 +34,15 @@ class _AdminAuthScreenState extends State<AdminAuthScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
-    _authRepo.refreshSessions();
-    _authRepo.refreshFilieres();
-    if (_authRepo.isAdmin) {
-      _authRepo.refreshUsers();
-      _authRepo.refreshAuditLogs();
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _authRepo.refreshSessions();
+      _authRepo.refreshFilieres();
+      if (_authRepo.isAdmin) {
+        _authRepo.refreshUsers();
+        _authRepo.refreshAuditLogs();
+      }
+    });
   }
 
   @override
