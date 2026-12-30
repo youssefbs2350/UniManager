@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../services/user_session_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import 'ai_assistant_screen.dart';
+import 'module3/timetable_module_screen.dart';
 import 'student_list_screen.dart';
 import 'teacher_list_screen.dart';
 import 'reclamation_module_screen.dart';
@@ -15,8 +17,8 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
-  final String _selectedRole = 'Administrateur';
   final ThemeController _themeController = ThemeController();
+  final UserSessionController _sessionController = UserSessionController();
 
   final List<Map<String, dynamic>> _modules = [
     {
@@ -55,7 +57,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'member': 'Nour (Module 3)',
       'icon': Icons.calendar_month_outlined,
       'activeIcon': Icons.calendar_month,
-      'isImplemented': false,
+      'isImplemented': true,
       'description':
           'Matières, séances, plannings, salles & détection des chevauchements',
     },
@@ -93,57 +95,69 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    Widget currentBody;
-    if (_currentIndex == 0) {
-      currentBody = const StudentListScreen();
-    } else if (_currentIndex == 1) {
-      currentBody = const AiAssistantScreen();
-    } else if (_currentIndex == 2) {
-      currentBody = const TeacherListScreen();
-    } else if (_currentIndex == 6) {
-      currentBody = const ReclamationModuleScreen();
-    } else {
-      currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
-    }
+    return AnimatedBuilder(
+      animation: _sessionController,
+      builder: (context, _) {
+        Widget currentBody;
+        if (_currentIndex == 0) {
+          currentBody = const StudentListScreen();
+        } else if (_currentIndex == 1) {
+          currentBody = const AiAssistantScreen();
+        } else if (_currentIndex == 2) {
+          currentBody = const TeacherListScreen();
+        } else if (_currentIndex == 3) {
+          currentBody = TimetableModuleScreen(
+            key: ValueKey(_sessionController.role),
+          );
+        } else if (_currentIndex == 6) {
+          currentBody = const ReclamationModuleScreen();
+        } else {
+          currentBody =
+              _buildPartnerModulePlaceholder(_modules[_currentIndex]);
+        }
 
-    return Scaffold(
-      drawer: _buildAppDrawer(),
-      body: currentBody,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex < 5 ? _currentIndex : 4,
-        onDestinationSelected: (index) {
-          setState(() => _currentIndex = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.people_outline),
-            selectedIcon: Icon(Icons.people, color: AppTheme.secondaryCyan),
-            label: 'Étudiants',
+        return Scaffold(
+          drawer: _buildAppDrawer(),
+          body: currentBody,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _currentIndex < 5 ? _currentIndex : 4,
+            onDestinationSelected: (index) {
+              setState(() => _currentIndex = index);
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.people_outline),
+                selectedIcon:
+                    Icon(Icons.people, color: AppTheme.secondaryCyan),
+                label: 'Étudiants',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.auto_awesome_outlined),
+                selectedIcon:
+                    Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
+                label: 'IA',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.badge_outlined),
+                selectedIcon:
+                    Icon(Icons.badge, color: AppTheme.secondaryCyan),
+                label: 'Enseignants',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.calendar_today_outlined),
+                selectedIcon:
+                    Icon(Icons.calendar_today, color: AppTheme.secondaryCyan),
+                label: 'Planning',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.apps_outlined),
+                selectedIcon: Icon(Icons.apps, color: AppTheme.secondaryCyan),
+                label: 'Modules',
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon:
-                Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
-            label: 'IA',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.badge_outlined),
-            selectedIcon: Icon(Icons.badge, color: AppTheme.secondaryCyan),
-            label: 'Enseignants',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon:
-                Icon(Icons.calendar_today, color: AppTheme.secondaryCyan),
-            label: 'Planning',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.apps_outlined),
-            selectedIcon: Icon(Icons.apps, color: AppTheme.secondaryCyan),
-            label: 'Modules',
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -178,15 +192,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       const Icon(Icons.security,
                           size: 14, color: AppTheme.secondaryCyan),
                       const SizedBox(width: 6),
-                      Text(
-                        'Rôle actuel : $_selectedRole',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Text(
+                          'Rôle : ${_sessionController.roleLabel}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _sessionController.activeDisplayName,
+                  style: const TextStyle(
+                    color: Color(0xFFBAE6FD),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -196,6 +222,41 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const Text(
+                  'PROFIL ACTIF (DÉMO CDC 1.2)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF94A3B8),
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<UserRole>(
+                  initialValue: _sessionController.role,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    prefixIcon: Icon(Icons.verified_user_outlined, size: 18),
+                  ),
+                  items: UserRole.values
+                      .map((r) => DropdownMenuItem(
+                            value: r,
+                            child: Text(
+                              r.label,
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w600),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      _sessionController.setRole(val);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Mode Nuit',
@@ -314,7 +375,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             Text(
+<<<<<<< HEAD
               '• Module 1 : Gestion des étudiants (Youssef)\n• Module 2 : Gestion des enseignants (Chaima)\n• Module IA : Prédictions & Assistant',
+=======
+              '• Module 1 : Gestion des étudiants (Youssef)\n• Module 3 : Cours & Emploi du temps (Nour)\n• Module IA : Prédictions & Assistant',
+>>>>>>> origin/feature/module-3-cours-emplois-du-temps
               style: TextStyle(
                   color: AppTheme.secondaryCyan,
                   fontWeight: FontWeight.bold,

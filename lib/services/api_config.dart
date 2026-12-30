@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'user_session_controller.dart';
 
 /// Configuration de connexion au Backend Spring Boot + MongoDB
 class ApiConfig {
@@ -35,9 +36,24 @@ class ApiConfig {
   static String get studentsEndpoint => '$baseUrl/students';
   static String get teachersEndpoint => '$baseUrl/teachers';
   static String get reclamationsEndpoint => '$baseUrl/reclamations';
+  static String get subjectsEndpoint => '$baseUrl/subjects';
+  static String get roomsEndpoint => '$baseUrl/rooms';
+  static String get coursesEndpoint => '$baseUrl/courses';
+  static String get timetableEndpoint => '$baseUrl/timetable';
+  static String get notesEndpoint => '$baseUrl/notes';
+  static String get absencesEndpoint => '$baseUrl/absences';
+  static String get evaluationsEndpoint => '$baseUrl/evaluations';
+  static String get authEndpoint => '$baseUrl/auth';
+  static String get filieresEndpoint => '$baseUrl/filieres';
+  static String get filesEndpoint => '$baseUrl/files';
 
-  static Map<String, String> get headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      };
+  static Map<String, String> get headers {
+    final session = UserSessionController();
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-User-Role': session.role.headerValue,
+      'X-User-Identity': session.identityHeaderValue,
+    };
+  }
 }
