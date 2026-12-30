@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
+import 'package:unimanager/models/auth_user_model.dart';
+import 'package:unimanager/models/module5_models.dart';
 import 'package:unimanager/models/student_model.dart';
+import 'package:unimanager/screens/admin_auth_screen.dart';
 import 'package:unimanager/screens/ai_assistant_screen.dart';
+import 'package:unimanager/screens/login_screen.dart';
 import 'package:unimanager/screens/student_detail_screen.dart';
 import 'package:unimanager/services/api_config.dart';
+import 'package:unimanager/services/auth_repository.dart';
 import 'package:unimanager/services/student_repository.dart';
 import 'package:unimanager/theme/app_theme.dart';
 import 'package:unimanager/widgets/app_logo.dart';
@@ -14,13 +19,24 @@ void main() {
     ApiConfig.forceOfflineMode = true;
   });
 
-  testWidgets('Full UI navigation smoke test (List, Detail tabs, AI screen)',
+  testWidgets('Full UI navigation smoke test (Login, List, Detail tabs, AI, Admin)',
       (WidgetTester tester) async {
+    AuthRepository().logout();
+
     await tester.pumpWidget(const UniManagerApp());
     expect(find.byType(UniManagerApp), findsOneWidget);
     expect(find.byType(UniManagerLogo), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    // Arrivée sur l'écran de connexion
+    expect(find.byType(LoginScreen), findsOneWidget);
+
+    // Connexion rapide avec le compte Administrateur de démonstration
+    await tester.ensureVisible(find.text('Administrateur'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Administrateur'));
     await tester.pumpAndSettle();
 
     expect(find.text('Gestion des Étudiants'), findsOneWidget);
@@ -44,6 +60,11 @@ void main() {
     await tester.tap(find.text('IA'));
     await tester.pumpAndSettle();
     expect(find.byType(AiAssistantScreen), findsOneWidget);
+
+    // Ouvrir l'onglet Admin (Module 5)
+    await tester.tap(find.text('Admin'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminAuthScreen), findsOneWidget);
 
     // Test Mode Jour / Nuit
     final themeCtrl = ThemeController();
@@ -192,5 +213,122 @@ void main() {
       () => repo.addStudent(invalidSuspended),
       throwsA(isA<Exception>()),
     );
+  });
+
+  test('Module 5 Auth rules - login, register, profile, password & admin role control',
+      () async {
+    final auth = AuthRepository();
+    auth.logout();
+    expect(auth.isAuthenticated, isFalse);
+
+    // Mauvais mot de passe refusé
+    expect(
+      () => auth.login('admin@unimanager.edu', 'wrongpass'),
+      throwsA(isA<Exception>()),
+    );
+
+    // Connexion Admin valide
+    await auth.login('admin@unimanager.edu', 'Admin@2026');
+    expect(auth.isAuthenticated, isTrue);
+    expect(auth.isAdmin, isTrue);
+    expect(ApiConfig.authToken, isNotNull);
+
+    // Auto-protection : impossible de désactiver son propre compte admin
+    expect(
+      () => auth.toggleUserStatus(auth.currentUser!.id, false),
+      throwsA(isA<Exception>()),
+    );
+
+    // Déconnexion avant de tester l'inscription d'un nouvel étudiant
+    auth.logout();
+
+    // Inscription d'un nouvel étudiant (nécessite vérification email)
+    final regResult = await auth.register(
+      nom: 'Khelifi',
+      prenom: 'Nabil',
+      email: 'nabil.khelifi@unimanager.edu',
+      password: 'Password123',
+      role: UserRole.etudiant,
+      departement: 'Cybersécurité',
+    );
+    expect(regResult.requiresVerification, isTrue);
+    expect(regResult.devCode, isNotNull);
+    expect(auth.isAuthenticated, isFalse);
+
+    // Vérification email par code à 6 chiffres
+    await auth.verifyEmail('nabil.khelifi@unimanager.edu', regResult.devCode!);
+    expect(auth.isAuthenticated, isTrue);
+    expect(auth.isAdmin, isFalse);
+    expect(auth.currentUser!.emailVerified, isTrue);
+    expect(auth.currentUser!.fullName, equals('Nabil Khelifi'));
+
+    // Email déjà utilisé refusé
+    expect(
+      () => auth.register(
+        nom: 'Autre',
+        prenom: 'User',
+        email: 'nabil.khelifi@unimanager.edu',
+        password: 'Password123',
+        role: UserRole.etudiant,
+      ),
+      throwsA(isA<Exception>()),
+    );
+
+    // Mise à jour du profil et mot de passe
+    await auth.updateProfile(
+      nom: 'Khelifi',
+      prenom: 'Nabil',
+      telephone: '+212 6 99 88 77 66',
+      departement: 'Cybersécurité',
+    );
+    expect(auth.currentUser!.telephone, equals('+212 6 99 88 77 66'));
+
+    await auth.changePassword(
+      currentPassword: 'Password123',
+      newPassword: 'NewPassword123',
+    );
+    auth.logout();
+    expect(auth.isAuthenticated, isFalse);
+    expect(ApiConfig.authToken, isNull);
+
+    await auth.login('nabil.khelifi@unimanager.edu', 'NewPassword123');
+    expect(auth.isAuthenticated, isTrue);
+    auth.logout();
+
+    // Flux mot de passe oublié + réinitialisation
+    final resetReq = await auth.forgotPassword('nabil.khelifi@unimanager.edu');
+    expect(resetReq.devCode, isNotNull);
+    await auth.resetPassword(
+      email: 'nabil.khelifi@unimanager.edu',
+      code: resetReq.devCode!,
+      newPassword: 'ResetPassword@2026',
+    );
+    await auth.login('nabil.khelifi@unimanager.edu', 'ResetPassword@2026');
+    expect(auth.isAuthenticated, isTrue);
+    auth.logout();
+
+    // Test Filières CRUD, CSV Bulk Import, PIN Lock & Audit Logs
+    await auth.login('admin@unimanager.edu', 'Admin@2026');
+    final initialFilieres = auth.filieres.length;
+    await auth.createFiliere(const Filiere(
+      id: '',
+      code: 'CLOUD',
+      nom: 'Cloud & DevOps',
+      departement: 'Infrastructure',
+      dureeAnnees: 2,
+    ));
+    expect(auth.filieres.length, equals(initialFilieres + 1));
+
+    final importRes = await auth.bulkImportCsv(
+      'Prenom,Nom,Email,Role,Departement\nLina,Tazi,lina.tazi@unimanager.edu,ETUDIANT,Cloud',
+    );
+    expect(importRes.created, equals(1));
+    expect(auth.auditLogs, isNotEmpty);
+
+    await auth.setAppPin('4321');
+    expect(auth.hasAppPin, isTrue);
+    expect(auth.verifyAppPin('4321'), isTrue);
+    await auth.setAppPin(null);
+    auth.logout();
   });
 }

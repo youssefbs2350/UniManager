@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../services/auth_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
+import 'login_screen.dart';
 import 'main_navigation_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -35,19 +37,29 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     _controller.forward();
 
-    // Redirection automatique après 2.2 secondes
-    Future.delayed(const Duration(milliseconds: 2200), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder(
-            pageBuilder: (context, anim, _) => const MainNavigationScreen(),
-            transitionsBuilder: (context, anim, _, child) =>
-                FadeTransition(opacity: anim, child: child),
-            transitionDuration: const Duration(milliseconds: 400),
-          ),
-        );
-      }
-    });
+    _bootstrapAndNavigate();
+  }
+
+  Future<void> _bootstrapAndNavigate() async {
+    final authRepo = AuthRepository();
+    final minSplash = Future.delayed(const Duration(milliseconds: 1800));
+    final restored = await authRepo.tryRestoreSession();
+    await minSplash;
+
+    if (!mounted) return;
+
+    Widget target = (authRepo.isAuthenticated || restored)
+        ? const MainNavigationScreen()
+        : const LoginScreen();
+
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (context, anim, _) => target,
+        transitionsBuilder: (context, anim, _, child) =>
+            FadeTransition(opacity: anim, child: child),
+        transitionDuration: const Duration(milliseconds: 400),
+      ),
+    );
   }
 
   @override

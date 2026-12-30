@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import '../services/auth_repository.dart';
 import '../services/user_session_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
+import 'admin_auth_screen.dart';
 import 'ai_assistant_screen.dart';
+import 'login_screen.dart';
 import 'module3/timetable_module_screen.dart';
+import 'reclamation_module_screen.dart';
 import 'student_list_screen.dart';
 import 'teacher_list_screen.dart';
-import 'reclamation_module_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -17,19 +20,26 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  final AuthRepository _authRepo = AuthRepository();
   final ThemeController _themeController = ThemeController();
   final UserSessionController _sessionController = UserSessionController();
+
+  @override
+  void initState() {
+    super.initState();
+    _authRepo.refreshFilieres();
+  }
 
   final List<Map<String, dynamic>> _modules = [
     {
       'id': 1,
       'title': 'Gestion des étudiants',
-      'member': 'Youssef (Notre module)',
+      'member': 'Youssef (Module 1)',
       'icon': Icons.people_alt_outlined,
       'activeIcon': Icons.people_alt,
       'isImplemented': true,
       'description':
-          'CRUD dossiers, matricule par type (ALTERNANT/INITIAL), calcul auto du statut, relevés & classement',
+          'CRUD dossiers, matricule par spécialité/parcours, calcul auto du statut, relevés & classement',
     },
     {
       'id': 2,
@@ -39,7 +49,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'activeIcon': Icons.auto_awesome,
       'isImplemented': true,
       'description':
-          'Analyse prédictive de réussite, détection de décrochage et chat IA en langage naturel',
+          'Analyse prédictive de réussite, détection de décrochage et chat IA Gemini',
     },
     {
       'id': 3,
@@ -59,7 +69,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'activeIcon': Icons.calendar_month,
       'isImplemented': true,
       'description':
-          'Matières, séances, plannings, salles & détection des chevauchements',
+          'Matières, séances, plannings, plan de salles & détection des chevauchements',
     },
     {
       'id': 5,
@@ -67,9 +77,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'member': 'Nourhene (Module 4)',
       'icon': Icons.fact_check_outlined,
       'activeIcon': Icons.fact_check,
-      'isImplemented': false,
+      'isImplemented': true,
       'description':
-          'Évaluations, calcul des moyennes, publication résultat annuel & assiduité',
+          'Évaluations, calcul des moyennes, publication résultat annuel & appel par séance',
     },
     {
       'id': 6,
@@ -77,9 +87,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'member': 'Amani (Module 5)',
       'icon': Icons.admin_panel_settings_outlined,
       'activeIcon': Icons.admin_panel_settings,
-      'isImplemented': false,
+      'isImplemented': true,
       'description':
-          'Authentification JWT, comptes, rôles, filières (durée en années) & KPIs',
+          'Authentification JWT, 2FA, comptes, rôles, filières & journal d\'audit',
     },
     {
       'id': 7,
@@ -96,33 +106,67 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _sessionController,
+      animation: Listenable.merge([_sessionController, _authRepo]),
       builder: (context, _) {
         Widget currentBody;
-        if (_currentIndex == 0) {
-          currentBody = const StudentListScreen();
-        } else if (_currentIndex == 1) {
-          currentBody = const AiAssistantScreen();
-        } else if (_currentIndex == 2) {
-          currentBody = const TeacherListScreen();
-        } else if (_currentIndex == 3) {
-          currentBody = TimetableModuleScreen(
-            key: ValueKey(_sessionController.role),
-          );
-        } else if (_currentIndex == 6) {
-          currentBody = const ReclamationModuleScreen();
-        } else {
-          currentBody =
-              _buildPartnerModulePlaceholder(_modules[_currentIndex]);
+        switch (_currentIndex) {
+          case 0:
+            currentBody = const StudentListScreen();
+            break;
+          case 1:
+            currentBody = const AiAssistantScreen();
+            break;
+          case 2:
+            currentBody = const TeacherListScreen();
+            break;
+          case 3:
+            currentBody = TimetableModuleScreen(
+              key: ValueKey(_sessionController.role),
+            );
+            break;
+          case 5:
+            currentBody = const AdminAuthScreen();
+            break;
+          case 6:
+            currentBody = const ReclamationModuleScreen();
+            break;
+          default:
+            currentBody = _buildPartnerModulePlaceholder(_modules[_currentIndex]);
         }
+
+        final navSelectedIndex = _currentIndex < 4
+            ? _currentIndex
+            : (_currentIndex == 5 ? 4 : 4);
+        final mustChangePwd = _authRepo.currentUser?.mustChangePassword == true;
 
         return Scaffold(
           drawer: _buildAppDrawer(),
-          body: currentBody,
+          body: Column(
+            children: [
+              if (mustChangePwd && _currentIndex != 5)
+                MaterialBanner(
+                  backgroundColor:
+                      AppTheme.statusSuspended.withValues(alpha: 0.15),
+                  leading: const Icon(Icons.warning_amber_rounded,
+                      color: AppTheme.statusSuspended),
+                  content: const Text(
+                    'Mot de passe temporaire : veuillez le modifier pour sécuriser votre compte.',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => setState(() => _currentIndex = 5),
+                      child: const Text('Changer maintenant'),
+                    ),
+                  ],
+                ),
+              Expanded(child: currentBody),
+            ],
+          ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _currentIndex < 5 ? _currentIndex : 4,
+            selectedIndex: navSelectedIndex,
             onDestinationSelected: (index) {
-              setState(() => _currentIndex = index);
+              setState(() => _currentIndex = index == 4 ? 5 : index);
             },
             destinations: const [
               NavigationDestination(
@@ -150,9 +194,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 label: 'Planning',
               ),
               NavigationDestination(
-                icon: Icon(Icons.apps_outlined),
-                selectedIcon: Icon(Icons.apps, color: AppTheme.secondaryCyan),
-                label: 'Modules',
+                icon: Icon(Icons.admin_panel_settings_outlined),
+                selectedIcon: Icon(Icons.admin_panel_settings,
+                    color: AppTheme.secondaryCyan),
+                label: 'Admin',
               ),
             ],
           ),
@@ -162,6 +207,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Widget _buildAppDrawer() {
+    final user = _authRepo.currentUser;
+    final roleLabel = user?.role.label ?? _sessionController.roleLabel;
+
     return Drawer(
       child: Column(
         children: [
@@ -178,12 +226,30 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const UniManagerLogo(size: 46, isDarkBackground: true),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                if (user != null) ...[
+                  Text(
+                    user.fullName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    user.email,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.7),
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.12),
+                    color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -194,7 +260,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'Rôle : ${_sessionController.roleLabel}',
+                          'Rôle : $roleLabel',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12,
@@ -223,7 +289,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 const Text(
-                  'PROFIL ACTIF (DÉMO CDC 1.2)',
+                  'SIMULER UN RÔLE (DÉMO CDC 1.2)',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -286,7 +352,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     elevation: 0,
                     margin: const EdgeInsets.only(bottom: 6),
                     color: isSelected
-                        ? AppTheme.secondaryCyan.withOpacity(0.12)
+                        ? AppTheme.secondaryCyan.withValues(alpha: 0.12)
                         : Colors.transparent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -345,6 +411,25 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 style: TextStyle(fontSize: 11)),
             onTap: () => _showAboutModal(),
           ),
+          ListTile(
+            leading:
+                const Icon(Icons.logout_rounded, color: AppTheme.statusError),
+            title: const Text(
+              'Déconnexion',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.statusError,
+              ),
+            ),
+            onTap: () {
+              _authRepo.logout();
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+            },
+          ),
           const SizedBox(height: 10),
         ],
       ),
@@ -366,24 +451,26 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
             SizedBox(height: 8),
             Text(
-              'Projet académique Flutter / Dart découpé en 6 modules intégrés (+ Module IA) avec backend Spring Boot & MongoDB.',
+              'Projet académique Flutter / Dart unifié en 6 modules intégrés (+ Module IA) avec backend Spring Boot & MongoDB.',
               style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
             SizedBox(height: 12),
             Text(
-              'Modules implémentés :',
+              'Modules intégrés :',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             Text(
-<<<<<<< HEAD
-              '• Module 1 : Gestion des étudiants (Youssef)\n• Module 2 : Gestion des enseignants (Chaima)\n• Module IA : Prédictions & Assistant',
-=======
-              '• Module 1 : Gestion des étudiants (Youssef)\n• Module 3 : Cours & Emploi du temps (Nour)\n• Module IA : Prédictions & Assistant',
->>>>>>> origin/feature/module-3-cours-emplois-du-temps
+              '• Module 1 : Gestion des étudiants (Youssef)\n'
+              '• Module 2 : Gestion des enseignants (Chaima)\n'
+              '• Module 3 : Cours & Emploi du temps (Nour)\n'
+              '• Module 4 : Notes & Absences (Nourhene)\n'
+              '• Module 5 : Admin & Auth JWT (Amani)\n'
+              '• Module 6 : Réclamations (Amine)\n'
+              '• Module IA : Prédictions & Assistant',
               style: TextStyle(
                   color: AppTheme.secondaryCyan,
                   fontWeight: FontWeight.bold,
-                  fontSize: 13),
+                  fontSize: 12.5),
             ),
           ],
         ),
@@ -411,7 +498,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: AppTheme.secondaryCyan.withOpacity(0.1),
+                  color: AppTheme.secondaryCyan.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(module['icon'],

@@ -13,7 +13,7 @@ public class Module3AccessControl {
 
     public void requireAdmin(String roleHeader, String actionLabel) {
         UserRole role = resolveRole(roleHeader);
-        if (role != UserRole.ADMINISTRATEUR) {
+        if (!role.isAdminRole()) {
             throw new ForbiddenActionException(
                     "Accès refusé (" + role.name() + ") : seul l'Administrateur peut " + actionLabel + "."
             );
@@ -22,7 +22,7 @@ public class Module3AccessControl {
 
     public void requireScheduleManager(String roleHeader, String actionLabel) {
         UserRole role = resolveRole(roleHeader);
-        if (role != UserRole.ADMINISTRATEUR && role != UserRole.RESPONSABLE_PEDAGOGIQUE) {
+        if (!role.isManagerRole()) {
             throw new ForbiddenActionException(
                     "Accès refusé (" + role.name() + ") : action réservée à l'Administrateur ou au Responsable pédagogique (" + actionLabel + ")."
             );

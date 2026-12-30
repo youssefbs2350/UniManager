@@ -1,10 +1,13 @@
 package com.unimanager.backend.config;
 
 import com.unimanager.backend.model.*;
+import com.unimanager.backend.repository.FiliereMongoRepository;
 import com.unimanager.backend.repository.StudentMongoRepository;
+import com.unimanager.backend.repository.UserMongoRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -190,6 +193,94 @@ public class DataInitializer {
             s6.setAdresse("33 Avenue Mohammed VI");
 
             repository.saveAll(List.of(s1, s2, s3, s4, s5, s6));
+        };
+    }
+
+    @Bean
+    CommandLineRunner initUsers(UserMongoRepository userRepository, PasswordEncoder passwordEncoder) {
+        return args -> {
+            if (userRepository.count() > 0) {
+                // Migration : s'assurer que les 4 comptes démo initiaux sont marqués comme vérifiés
+                List.of(
+                        "admin@unimanager.edu",
+                        "prof.chaima@unimanager.edu",
+                        "scolarite@unimanager.edu",
+                        "yasmine.benali@unimanager.edu"
+                ).forEach(email -> userRepository.findByEmailIgnoreCase(email).ifPresent(u -> {
+                    if (!u.isEmailVerified()) {
+                        u.setEmailVerified(true);
+                        userRepository.save(u);
+                    }
+                }));
+                return;
+            }
+
+            User admin = new User();
+            admin.setId("usr_01");
+            admin.setNom("Admin");
+            admin.setPrenom("Amani");
+            admin.setEmail("admin@unimanager.edu");
+            admin.setPassword(passwordEncoder.encode("Admin@2026"));
+            admin.setRole(UserRole.ADMIN);
+            admin.setTelephone("+212 6 00 11 22 33");
+            admin.setDepartement("Direction Générale & SI");
+            admin.setActive(true);
+            admin.setEmailVerified(true);
+
+            User teacher = new User();
+            teacher.setId("usr_02");
+            teacher.setNom("Mansour");
+            teacher.setPrenom("Chaima");
+            teacher.setEmail("prof.chaima@unimanager.edu");
+            teacher.setPassword(passwordEncoder.encode("Prof@2026"));
+            teacher.setRole(UserRole.ENSEIGNANT);
+            teacher.setTelephone("+212 6 11 22 33 44");
+            teacher.setDepartement("Génie Logiciel");
+            teacher.setActive(true);
+            teacher.setEmailVerified(true);
+
+            User scolarite = new User();
+            scolarite.setId("usr_03");
+            scolarite.setNom("Haddad");
+            scolarite.setPrenom("Sami");
+            scolarite.setEmail("scolarite@unimanager.edu");
+            scolarite.setPassword(passwordEncoder.encode("Scol@2026"));
+            scolarite.setRole(UserRole.SCOLARITE);
+            scolarite.setTelephone("+212 6 22 33 44 55");
+            scolarite.setDepartement("Service Scolarité");
+            scolarite.setActive(true);
+            scolarite.setEmailVerified(true);
+
+            User student = new User();
+            student.setId("usr_04");
+            student.setNom("Benali");
+            student.setPrenom("Yasmine");
+            student.setEmail("yasmine.benali@unimanager.edu");
+            student.setPassword(passwordEncoder.encode("Etud@2026"));
+            student.setRole(UserRole.ETUDIANT);
+            student.setTelephone("+212 6 12 34 56 78");
+            student.setDepartement("Génie Logiciel");
+            student.setMatricule("INIT_GL_F_0001");
+            student.setActive(true);
+            student.setEmailVerified(true);
+
+            userRepository.saveAll(List.of(admin, teacher, scolarite, student));
+        };
+    }
+
+    @Bean
+    CommandLineRunner initFilieres(FiliereMongoRepository filiereRepository) {
+        return args -> {
+            if (filiereRepository.count() > 0) {
+                return;
+            }
+            filiereRepository.saveAll(List.of(
+                    new Filiere("fil_01", "GL", "Génie Logiciel", "Informatique & Génie Logiciel", 3, "Pr. Chaima Mansour"),
+                    new Filiere("fil_02", "IAD", "Intelligence Artificielle & Data", "Data Science & IA", 2, "Pr. Karim Alami"),
+                    new Filiere("fil_03", "SRI", "Systèmes & Réseaux Informatiques", "Réseaux & Télécoms", 3, "Pr. Nadia Bennani"),
+                    new Filiere("fil_04", "CYBER", "Cybersécurité", "Sécurité des Systèmes", 2, "Pr. Omar Mansouri"),
+                    new Filiere("fil_05", "MSI", "Management des SI", "Management & SI", 2, "Pr. Amina Berrada")
+            ));
         };
     }
 }

@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'user_session_controller.dart';
 
-/// Configuration de connexion au Backend Spring Boot + MongoDB
+/// Configuration de connexion unifiée au Backend Spring Boot + MongoDB
 class ApiConfig {
   /// Mettre à true pour consommer le backend Spring Boot en direct
   static const bool useOnlineBackend = true;
@@ -9,16 +10,14 @@ class ApiConfig {
 
   static bool get isOnline => useOnlineBackend && !forceOfflineMode;
 
-  /// Port du serveur Spring Boot (8081 pour éviter le conflit avec Oracle sur 8080)
+  /// Port unifié du serveur Spring Boot (8081 pour éviter le conflit avec Oracle sur 8080)
   static const int port = 8081;
 
-  /// Pour tester sur un téléphone physique en Wi-Fi, mettez l'IP locale du PC (ex: '10.179.173.173')
+  /// Pour tester sur un téléphone physique en Wi-Fi, mettez l'IP locale du PC
   static const String customHostIp = '';
 
-  /// URL de base adaptée automatiquement à la plateforme :
-  /// - Téléphone physique (Wi-Fi) : customHostIp si renseigné
-  /// - Émulateur Android : 10.0.2.2
-  /// - Web / Windows / iOS : localhost
+  static String? authToken;
+
   static String get baseUrl {
     if (customHostIp.isNotEmpty) {
       return 'http://$customHostIp:$port/api';
@@ -35,7 +34,6 @@ class ApiConfig {
 
   static String get studentsEndpoint => '$baseUrl/students';
   static String get teachersEndpoint => '$baseUrl/teachers';
-  static String get reclamationsEndpoint => '$baseUrl/reclamations';
   static String get subjectsEndpoint => '$baseUrl/subjects';
   static String get roomsEndpoint => '$baseUrl/rooms';
   static String get coursesEndpoint => '$baseUrl/courses';
@@ -43,15 +41,19 @@ class ApiConfig {
   static String get notesEndpoint => '$baseUrl/notes';
   static String get absencesEndpoint => '$baseUrl/absences';
   static String get evaluationsEndpoint => '$baseUrl/evaluations';
+  static String get notesDashboardEndpoint => '$baseUrl/notes-dashboard';
   static String get authEndpoint => '$baseUrl/auth';
   static String get filieresEndpoint => '$baseUrl/filieres';
   static String get filesEndpoint => '$baseUrl/files';
+  static String get reclamationsEndpoint => '$baseUrl/reclamations';
 
   static Map<String, String> get headers {
     final session = UserSessionController();
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      if (authToken != null && authToken!.isNotEmpty)
+        'Authorization': 'Bearer $authToken',
       'X-User-Role': session.role.headerValue,
       'X-User-Identity': session.identityHeaderValue,
     };
