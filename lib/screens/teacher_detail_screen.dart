@@ -1255,11 +1255,13 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen>
                         const Icon(Icons.warning_amber_rounded,
                             color: AppTheme.statusError, size: 20),
                         const SizedBox(width: 8),
-                        Text(
-                          '${globalTeacherConflicts.length} conflit${globalTeacherConflicts.length > 1 ? 's' : ''} détecté${globalTeacherConflicts.length > 1 ? 's' : ''}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.statusError,
+                        Expanded(
+                          child: Text(
+                            '${globalTeacherConflicts.length} conflit${globalTeacherConflicts.length > 1 ? 's' : ''} détecté${globalTeacherConflicts.length > 1 ? 's' : ''}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.statusError,
+                            ),
                           ),
                         ),
                       ],
@@ -1332,33 +1334,37 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen>
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 8),
                     leading: Container(
+                      width: 48,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
+                          horizontal: 6, vertical: 4),
                       decoration: BoxDecoration(
                         color: AppTheme.primaryBlue.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            a.sessionType.label,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12,
-                              color: Theme.of(context).colorScheme.primary,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              a.sessionType.label,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${a.weeklyHours}h',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.secondaryCyan,
+                            Text(
+                              '${a.weeklyHours}h',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.secondaryCyan,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     title: Text(
