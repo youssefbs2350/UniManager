@@ -5,6 +5,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/course_schedule_models.dart';
 import 'api_config.dart';
+import 'browser_download_stub.dart'
+    if (dart.library.html) 'browser_download_web.dart';
 import 'course_schedule_api_service.dart';
 import 'course_schedule_repository.dart';
 
@@ -70,6 +72,11 @@ class TimetableExportHelper {
     final rawSlug = (target == null || target.isEmpty) ? 'tous' : target;
     final safeSlug = rawSlug.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     final fileName = '${prefix}_$safeSlug.$format';
+
+    if (kIsWeb) {
+      final mime = format == 'csv' ? 'text/csv;charset=utf-8' : 'application/pdf';
+      return triggerBrowserDownload(bytes, fileName, mime);
+    }
 
     return FilePicker.platform.saveFile(
       dialogTitle: 'Enregistrer l\'emploi du temps ($format)',

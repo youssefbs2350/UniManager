@@ -199,73 +199,55 @@ public class DataInitializer {
     @Bean
     CommandLineRunner initUsers(UserMongoRepository userRepository, PasswordEncoder passwordEncoder) {
         return args -> {
-            if (userRepository.count() > 0) {
-                // Migration : s'assurer que les 4 comptes démo initiaux sont marqués comme vérifiés
-                List.of(
-                        "admin@unimanager.edu",
-                        "prof.chaima@unimanager.edu",
-                        "scolarite@unimanager.edu",
-                        "yasmine.benali@unimanager.edu"
-                ).forEach(email -> userRepository.findByEmailIgnoreCase(email).ifPresent(u -> {
-                    if (!u.isEmailVerified()) {
-                        u.setEmailVerified(true);
-                        userRepository.save(u);
-                    }
-                }));
-                return;
+            List<User> seedUsers = List.of(
+                    buildSeedUser("usr_01", "Admin", "Amani", "admin@unimanager.edu", "Admin@2026", UserRole.ADMIN, "+212 6 00 11 22 33", "Direction Générale & SI", null, passwordEncoder),
+                    buildSeedUser("usr_02", "Mansour", "Chaima", "prof.chaima@unimanager.edu", "Prof@2026", UserRole.ENSEIGNANT, "+212 6 11 22 33 44", "Génie Logiciel", null, passwordEncoder),
+                    buildSeedUser("usr_03", "Haddad", "Sami", "scolarite@unimanager.edu", "Scol@2026", UserRole.SCOLARITE, "+212 6 22 33 44 55", "Service Scolarité", null, passwordEncoder),
+                    buildSeedUser("usr_04", "Benali", "Yasmine", "yasmine.benali@unimanager.edu", "Etud@2026", UserRole.ETUDIANT, "+212 6 12 34 56 78", "Génie Logiciel", "INIT_GL_F_0001", passwordEncoder),
+                    buildSeedUser("usr_05", "El Amrani", "Karim", "karim.elamrani@unimanager.edu", "Etud@2026", UserRole.ETUDIANT, "+212 6 98 76 54 32", "Intelligence Artificielle & Data", "ALT_IAD_M_0002", passwordEncoder),
+                    buildSeedUser("usr_06", "Tazi", "Salma", "salma.tazi@unimanager.edu", "Etud@2026", UserRole.ETUDIANT, "+212 6 55 44 33 22", "Systèmes & Réseaux Informatiques", "INIT_SRI_F_0003", passwordEncoder),
+                    buildSeedUser("usr_07", "Mansouri", "Omar", "omar.mansouri@unimanager.edu", "Etud@2026", UserRole.ETUDIANT, "+212 6 22 11 00 99", "Cybersécurité", "ALT_CYBER_M_0004", passwordEncoder),
+                    buildSeedUser("usr_08", "Chraibi", "Mehdi", "mehdi.chraibi@unimanager.edu", "Etud@2026", UserRole.ETUDIANT, "+212 6 77 88 99 00", "Génie Logiciel", "INIT_GL_M_0005", passwordEncoder),
+                    buildSeedUser("usr_09", "Berrada", "Amina", "amina.berrada@unimanager.edu", "Etud@2026", UserRole.ETUDIANT, "+212 6 43 21 87 65", "Management des SI", "ALT_MSI_F_0006", passwordEncoder),
+                    buildSeedUser("usr_10", "Ben Salem", "Nadia", "nadia.bensalem@unimanager.edu", "Prof@2026", UserRole.ENSEIGNANT, "+216 22 410 890", "Génie Logiciel", "ENS_GL_PERM_0001", passwordEncoder),
+                    buildSeedUser("usr_11", "Khelifi", "Mehdi", "mehdi.khelifi@unimanager.edu", "Prof@2026", UserRole.ENSEIGNANT, "+216 54 128 334", "Intelligence Artificielle & Data", "ENS_IAD_PERM_0002", passwordEncoder),
+                    buildSeedUser("usr_12", "Gharbi", "Sonia", "sonia.gharbi@unimanager.edu", "Prof@2026", UserRole.ENSEIGNANT, "+216 98 765 112", "Systèmes & Réseaux Informatiques", "ENS_SRI_PERM_0003", passwordEncoder),
+                    buildSeedUser("usr_13", "Trabelsi", "Yassine", "yassine.trabelsi@unimanager.edu", "Prof@2026", UserRole.ENSEIGNANT, "+216 29 551 774", "Cybersécurité", "ENS_CYB_VAC_0004", passwordEncoder),
+                    buildSeedUser("usr_14", "Haddad", "Ines", "ines.haddad@unimanager.edu", "Prof@2026", UserRole.ENSEIGNANT, "+216 51 890 442", "Génie Logiciel", "ENS_GL_CONT_0005", passwordEncoder),
+                    buildSeedUser("usr_15", "Bouazizi", "Rami", "rami.bouazizi@unimanager.edu", "Prof@2026", UserRole.ENSEIGNANT, "+216 97 320 651", "Management des SI", "ENS_MSI_PERM_0006", passwordEncoder)
+            );
+
+            for (User u : seedUsers) {
+                var existing = userRepository.findByEmailIgnoreCase(u.getEmail());
+                if (existing.isEmpty()) {
+                    userRepository.save(u);
+                } else if (!existing.get().isEmailVerified()) {
+                    User ex = existing.get();
+                    ex.setEmailVerified(true);
+                    userRepository.save(ex);
+                }
             }
-
-            User admin = new User();
-            admin.setId("usr_01");
-            admin.setNom("Admin");
-            admin.setPrenom("Amani");
-            admin.setEmail("admin@unimanager.edu");
-            admin.setPassword(passwordEncoder.encode("Admin@2026"));
-            admin.setRole(UserRole.ADMIN);
-            admin.setTelephone("+212 6 00 11 22 33");
-            admin.setDepartement("Direction Générale & SI");
-            admin.setActive(true);
-            admin.setEmailVerified(true);
-
-            User teacher = new User();
-            teacher.setId("usr_02");
-            teacher.setNom("Mansour");
-            teacher.setPrenom("Chaima");
-            teacher.setEmail("prof.chaima@unimanager.edu");
-            teacher.setPassword(passwordEncoder.encode("Prof@2026"));
-            teacher.setRole(UserRole.ENSEIGNANT);
-            teacher.setTelephone("+212 6 11 22 33 44");
-            teacher.setDepartement("Génie Logiciel");
-            teacher.setActive(true);
-            teacher.setEmailVerified(true);
-
-            User scolarite = new User();
-            scolarite.setId("usr_03");
-            scolarite.setNom("Haddad");
-            scolarite.setPrenom("Sami");
-            scolarite.setEmail("scolarite@unimanager.edu");
-            scolarite.setPassword(passwordEncoder.encode("Scol@2026"));
-            scolarite.setRole(UserRole.SCOLARITE);
-            scolarite.setTelephone("+212 6 22 33 44 55");
-            scolarite.setDepartement("Service Scolarité");
-            scolarite.setActive(true);
-            scolarite.setEmailVerified(true);
-
-            User student = new User();
-            student.setId("usr_04");
-            student.setNom("Benali");
-            student.setPrenom("Yasmine");
-            student.setEmail("yasmine.benali@unimanager.edu");
-            student.setPassword(passwordEncoder.encode("Etud@2026"));
-            student.setRole(UserRole.ETUDIANT);
-            student.setTelephone("+212 6 12 34 56 78");
-            student.setDepartement("Génie Logiciel");
-            student.setMatricule("INIT_GL_F_0001");
-            student.setActive(true);
-            student.setEmailVerified(true);
-
-            userRepository.saveAll(List.of(admin, teacher, scolarite, student));
         };
+    }
+
+    private User buildSeedUser(
+            String id, String nom, String prenom, String email, String rawPassword,
+            UserRole role, String telephone, String departement, String matricule,
+            PasswordEncoder passwordEncoder
+    ) {
+        User u = new User();
+        u.setId(id);
+        u.setNom(nom);
+        u.setPrenom(prenom);
+        u.setEmail(email);
+        u.setPassword(passwordEncoder.encode(rawPassword));
+        u.setRole(role);
+        u.setTelephone(telephone);
+        u.setDepartement(departement);
+        u.setMatricule(matricule);
+        u.setActive(true);
+        u.setEmailVerified(true);
+        return u;
     }
 
     @Bean

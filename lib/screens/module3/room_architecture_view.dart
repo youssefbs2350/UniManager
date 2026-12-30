@@ -464,15 +464,17 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
   }
 
   // ===========================================================================
-  // MAQUETTE / PLAN DE L'ARCHITECTURE PAR BÂTIMENT
+  // MAQUETTE / PLAN ARCHITECTURAL STYLE STADE (ADMINISTRATION AU CENTRE)
   // ===========================================================================
+  bool _isNearAdmin(RoomModel r) {
+    final b = r.batiment.toLowerCase();
+    return b.contains('central') || b.contains('bâtiment a') || b.contains('batiment a');
+  }
+
   Widget _buildArchitecturalBlueprint(
       List<RoomModel> rooms, bool isDark, Color subtitleColor) {
-    final byBuilding = <String, List<RoomModel>>{};
-    for (final r in rooms) {
-      byBuilding.putIfAbsent(r.batiment, () => []).add(r);
-    }
-    final buildings = byBuilding.keys.toList()..sort();
+    final centralRooms = rooms.where(_isNearAdmin).toList();
+    final outerRooms = rooms.where((r) => !_isNearAdmin(r)).toList();
 
     final blueprintBg =
         isDark ? const Color(0xFF0B162C) : const Color(0xFFF0F7FF);
@@ -483,130 +485,237 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
         ? AppTheme.secondaryCyan.withOpacity(0.35)
         : AppTheme.primaryBlue.withOpacity(0.28);
 
+    final int midCentral = (centralRooms.length / 2).ceil();
+    final centralNorth = centralRooms.sublist(0, midCentral);
+    final centralSouth = centralRooms.sublist(midCentral);
+
+    final byOuterBuilding = <String, List<RoomModel>>{};
+    for (final r in outerRooms) {
+      byOuterBuilding.putIfAbsent(r.batiment, () => []).add(r);
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
-      child: Column(
-        children: buildings.map((building) {
-          final bRooms = byBuilding[building]!;
-          final totalCap =
-              bRooms.fold<int>(0, (acc, r) => acc + r.capacite);
-          final freeInBuilding = bRooms
-              .where((r) =>
-                  r.disponible &&
-                  _repo.getRoomOccupationAt(
-                          r.id, _selectedDate, _activeStart, _activeEnd) ==
-                      null)
-              .length;
-
-          // Découper en Aile Nord / Couloir Central / Aile Sud pour l'aspect plan d'architecture
-          final mid = (bRooms.length / 2).ceil();
-          final northWing = bRooms.sublist(0, mid);
-          final southWing = bRooms.sublist(mid);
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: blueprintBg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: blueprintBorder, width: 1.5),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(17),
-              child: CustomPaint(
-                painter: _BlueprintGridPainter(gridColor: gridColor),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      child: Container(
+        decoration: BoxDecoration(
+          color: blueprintBg,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: blueprintBorder, width: 1.6),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21),
+          child: CustomPaint(
+            painter: _BlueprintGridPainter(gridColor: gridColor),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      // Cartouche architectural du bâtiment
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: AppTheme.primaryBlue,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Text(
-                              'PLAN',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.1,
-                              ),
-                            ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryBlue,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'PLAN CAMPUS',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              building.toUpperCase(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'PLAN ARCHITECTURAL • ADMINISTRATION AU CENTRE',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                            letterSpacing: 0.5,
+                            color: isDark ? Colors.white : AppTheme.primaryBlue,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$_activeStart - $_activeEnd',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: subtitleColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Anneau Central : Salles les plus proches de l'Administration
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryBlue.withOpacity(isDark ? 0.16 : 0.05),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: AppTheme.secondaryCyan.withOpacity(0.45),
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.near_me_rounded,
+                                size: 15, color: AppTheme.secondaryCyan),
+                            const SizedBox(width: 6),
+                            Text(
+                              'ZONE CENTRALE — PROCHE ADMINISTRATION (${centralRooms.length} salle(s))',
                               style: TextStyle(
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                                letterSpacing: 0.6,
+                                letterSpacing: 0.8,
                                 color: isDark
-                                    ? Colors.white
+                                    ? AppTheme.secondaryCyan
                                     : AppTheme.primaryBlue,
                               ),
                             ),
-                          ),
-                          Text(
-                            '$freeInBuilding/${bRooms.length} libre(s) • $totalCap pl.',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: subtitleColor,
-                            ),
-                          ),
+                          ],
+                        ),
+                        if (centralNorth.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          _buildWingRow(centralNorth, isDark, subtitleColor),
                         ],
+
+                        // Noyau Central : Administration
+                        Container(
+                          margin: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF0F172A),
+                                AppTheme.primaryBlue,
+                                AppTheme.secondaryCyan,
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(40),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.primaryBlue.withOpacity(0.28),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.account_balance_rounded,
+                                  color: Colors.white, size: 22),
+                              SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  'ADMINISTRATION & DIRECTION CENTRALE',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    letterSpacing: 1.0,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        if (centralSouth.isNotEmpty)
+                          _buildWingRow(centralSouth, isDark, subtitleColor),
+                      ],
+                    ),
+                  ),
+
+                  // Anneau Périphérique : Ailes & Blocs Techniques
+                  if (byOuterBuilding.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Center(
+                      child: Text(
+                        'AILES PÉRIPHÉRIQUES & BLOCS SPÉCIALISÉS',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: subtitleColor,
+                        ),
                       ),
-                      const SizedBox(height: 12),
-
-                      // Aile supérieure
-                      _buildWingRow(northWing, isDark, subtitleColor),
-
-                      // Couloir central architectural
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.symmetric(vertical: 10),
-                        padding: const EdgeInsets.symmetric(vertical: 5),
+                    ),
+                    const SizedBox(height: 10),
+                    ...byOuterBuilding.entries.map((entry) {
+                      final bRooms = entry.value;
+                      final freeInBuilding = bRooms
+                          .where((r) =>
+                              r.disponible &&
+                              _repo.getRoomOccupationAt(r.id, _selectedDate,
+                                      _activeStart, _activeEnd) ==
+                                  null)
+                          .length;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? Colors.white.withOpacity(0.05)
-                              : AppTheme.primaryBlue.withOpacity(0.06),
-                          border: Border.symmetric(
-                            horizontal: BorderSide(
-                              color: blueprintBorder,
-                              width: 1,
-                            ),
-                          ),
+                              ? Colors.white.withOpacity(0.03)
+                              : Colors.white.withOpacity(0.65),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: blueprintBorder),
                         ),
-                        child: Center(
-                          child: Text(
-                            'COULOIR DE CIRCULATION  •  CRÉNEAU $_activeStart - $_activeEnd',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.2,
-                              color: subtitleColor,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.domain_rounded,
+                                    size: 15, color: AppTheme.accentIndigo),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    entry.key.toUpperCase(),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? Colors.white
+                                          : AppTheme.primaryBlue,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '$freeInBuilding/${bRooms.length} libre(s)',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: subtitleColor),
+                                ),
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 10),
+                            _buildWingRow(bRooms, isDark, subtitleColor),
+                          ],
                         ),
-                      ),
-
-                      // Aile inférieure
-                      if (southWing.isNotEmpty)
-                        _buildWingRow(southWing, isDark, subtitleColor),
-                    ],
-                  ),
-                ),
+                      );
+                    }),
+                  ],
+                ],
               ),
             ),
-          );
-        }).toList(),
+          ),
+        ),
       ),
     );
   }

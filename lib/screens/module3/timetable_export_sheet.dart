@@ -92,7 +92,10 @@ class _TimetableExportSheetState extends State<TimetableExportSheet> {
         _isTeacher ? _repo.availableTeachers : _repo.availableClasses;
     final weekEnd = widget.weekStart.add(const Duration(days: 5));
 
-    if (_selectedTarget != null && !targets.contains(_selectedTarget)) {
+    if (!UserSessionController().isStudentOnly &&
+        !UserSessionController().isTeacherOnly &&
+        _selectedTarget != null &&
+        !targets.contains(_selectedTarget)) {
       _selectedTarget = null;
     }
 

@@ -6,6 +6,7 @@ import 'api_config.dart';
 import 'auth_api_service.dart';
 import 'session_storage.dart';
 import 'student_api_service.dart';
+import 'student_repository.dart';
 import 'user_session_controller.dart' as session;
 
 class AuthFlowResult {
@@ -152,6 +153,182 @@ class AuthRepository extends ChangeNotifier {
           createdAt: DateTime(2025, 9, 10),
         ),
         'Etud@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_05',
+          nom: 'El Amrani',
+          prenom: 'Karim',
+          email: 'karim.elamrani@unimanager.edu',
+          role: UserRole.etudiant,
+          telephone: '+212 6 98 76 54 32',
+          departement: 'Intelligence Artificielle & Data',
+          matricule: 'ALT_IAD_M_0002',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 10),
+        ),
+        'Etud@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_06',
+          nom: 'Tazi',
+          prenom: 'Salma',
+          email: 'salma.tazi@unimanager.edu',
+          role: UserRole.etudiant,
+          telephone: '+212 6 55 44 33 22',
+          departement: 'Systèmes & Réseaux Informatiques',
+          matricule: 'INIT_SRI_F_0003',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 10),
+        ),
+        'Etud@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_07',
+          nom: 'Mansouri',
+          prenom: 'Omar',
+          email: 'omar.mansouri@unimanager.edu',
+          role: UserRole.etudiant,
+          telephone: '+212 6 22 11 00 99',
+          departement: 'Cybersécurité',
+          matricule: 'ALT_CYBER_M_0004',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 10),
+        ),
+        'Etud@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_08',
+          nom: 'Chraibi',
+          prenom: 'Mehdi',
+          email: 'mehdi.chraibi@unimanager.edu',
+          role: UserRole.etudiant,
+          telephone: '+212 6 77 88 99 00',
+          departement: 'Génie Logiciel',
+          matricule: 'INIT_GL_M_0005',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 10),
+        ),
+        'Etud@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_09',
+          nom: 'Berrada',
+          prenom: 'Amina',
+          email: 'amina.berrada@unimanager.edu',
+          role: UserRole.etudiant,
+          telephone: '+212 6 43 21 87 65',
+          departement: 'Management des SI',
+          matricule: 'ALT_MSI_F_0006',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 10),
+        ),
+        'Etud@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_10',
+          nom: 'Ben Salem',
+          prenom: 'Nadia',
+          email: 'nadia.bensalem@unimanager.edu',
+          role: UserRole.enseignant,
+          telephone: '+216 22 410 890',
+          departement: 'Génie Logiciel',
+          matricule: 'ENS_GL_PERM_0001',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 5),
+        ),
+        'Prof@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_11',
+          nom: 'Khelifi',
+          prenom: 'Mehdi',
+          email: 'mehdi.khelifi@unimanager.edu',
+          role: UserRole.enseignant,
+          telephone: '+216 54 128 334',
+          departement: 'Intelligence Artificielle & Data',
+          matricule: 'ENS_IAD_PERM_0002',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 5),
+        ),
+        'Prof@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_12',
+          nom: 'Gharbi',
+          prenom: 'Sonia',
+          email: 'sonia.gharbi@unimanager.edu',
+          role: UserRole.enseignant,
+          telephone: '+216 98 765 112',
+          departement: 'Systèmes & Réseaux Informatiques',
+          matricule: 'ENS_SRI_PERM_0003',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 5),
+        ),
+        'Prof@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_13',
+          nom: 'Trabelsi',
+          prenom: 'Yassine',
+          email: 'yassine.trabelsi@unimanager.edu',
+          role: UserRole.enseignant,
+          telephone: '+216 29 551 774',
+          departement: 'Cybersécurité',
+          matricule: 'ENS_CYB_VAC_0004',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 5),
+        ),
+        'Prof@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_14',
+          nom: 'Haddad',
+          prenom: 'Ines',
+          email: 'ines.haddad@unimanager.edu',
+          role: UserRole.enseignant,
+          telephone: '+216 51 890 442',
+          departement: 'Génie Logiciel',
+          matricule: 'ENS_GL_CONT_0005',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 5),
+        ),
+        'Prof@2026',
+      ),
+      (
+        AuthUser(
+          id: 'usr_15',
+          nom: 'Bouazizi',
+          prenom: 'Rami',
+          email: 'rami.bouazizi@unimanager.edu',
+          role: UserRole.enseignant,
+          telephone: '+216 97 320 651',
+          departement: 'Management des SI',
+          matricule: 'ENS_MSI_PERM_0006',
+          active: true,
+          emailVerified: true,
+          createdAt: DateTime(2025, 9, 5),
+        ),
+        'Prof@2026',
       ),
     ];
 
@@ -1087,12 +1264,21 @@ class AuthRepository extends ChangeNotifier {
         break;
       case UserRole.etudiant:
         ctrl.setRole(session.UserRole.etudiant);
+        final matchedStudent = StudentRepository().students.where((s) {
+          final emailMatch =
+              s.email.toLowerCase() == user.email.toLowerCase();
+          final matMatch = user.matricule != null &&
+              user.matricule!.isNotEmpty &&
+              s.matricule.toUpperCase() == user.matricule!.toUpperCase();
+          return emailMatch || matMatch;
+        }).firstOrNull;
         ctrl.setStudentDemoIdentity(
-          id: user.matricule != null && user.matricule!.isNotEmpty
-              ? 'std_01'
-              : user.id,
-          name: user.fullName,
-          classe: user.departement ?? 'L3-GL-A',
+          id: matchedStudent?.id ??
+              (user.matricule != null && user.matricule!.isNotEmpty
+                  ? 'std_01'
+                  : user.id),
+          name: matchedStudent?.nomComplet ?? user.fullName,
+          classe: matchedStudent?.classe ?? 'L3-GL-A',
         );
         break;
     }

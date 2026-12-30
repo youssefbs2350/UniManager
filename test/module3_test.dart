@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
 import 'package:unimanager/models/course_schedule_models.dart';
 import 'package:unimanager/screens/login_screen.dart';
+import 'package:unimanager/screens/module3/drag_drop_schedule_sheet.dart';
 import 'package:unimanager/screens/module3/room_architecture_view.dart';
 import 'package:unimanager/screens/module3/timetable_module_screen.dart';
 import 'package:unimanager/services/api_config.dart';
@@ -53,12 +54,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RoomArchitectureView), findsOneWidget);
     expect(find.text('Plan Architecture'), findsOneWidget);
+    expect(find.text('ADMINISTRATION & DIRECTION CENTRALE'), findsOneWidget);
     expect(find.text('Dispos / Heure'), findsOneWidget);
     expect(find.text('Salle A101'), findsOneWidget);
 
     await tester.tap(find.text('Dispos / Heure'));
     await tester.pumpAndSettle();
     expect(find.text('A101'), findsOneWidget);
+
+    // Ouvrir le préparateur Drag & Drop
+    await tester.tap(find.byTooltip('Préparation Drag & Drop'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DragDropScheduleSheet), findsOneWidget);
+    expect(find.text('Préparation Emploi (Drag & Drop)'), findsOneWidget);
   });
 
   test('Module 3 CDC rules - time ordering, room/teacher/class conflict & assisted planning',
@@ -257,5 +265,22 @@ void main() {
 
     session.setRole(UserRole.administrateur);
     await tester.pumpAndSettle();
+  });
+
+  test('All student and teacher accounts exist in AuthRepository', () {
+    final auth = AuthRepository();
+    expect(auth.studentUsersCount, greaterThanOrEqualTo(6));
+    expect(
+      auth.users.any((u) => u.email == 'karim.elamrani@unimanager.edu'),
+      isTrue,
+    );
+    expect(
+      auth.users.any((u) => u.email == 'nadia.bensalem@unimanager.edu'),
+      isTrue,
+    );
+    expect(
+      auth.users.any((u) => u.email == 'rami.bouazizi@unimanager.edu'),
+      isTrue,
+    );
   });
 }

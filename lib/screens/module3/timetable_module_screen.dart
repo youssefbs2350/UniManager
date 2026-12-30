@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/stat_card.dart';
 import 'assisted_schedule_sheet.dart';
 import 'course_form_screen.dart';
+import 'drag_drop_schedule_sheet.dart';
 import 'room_architecture_view.dart';
 import 'room_form_screen.dart';
 import 'session_detail_sheet.dart';
@@ -136,6 +137,18 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
       ),
       builder: (_) =>
           AssistedScheduleSheet(weekStart: _startOfWeek(_focusedDate)),
+    );
+  }
+
+  void _openDragDropPlanner() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) =>
+          DragDropScheduleSheet(weekStart: _startOfWeek(_focusedDate)),
     );
   }
 
@@ -386,13 +399,20 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                 tooltip: 'Télécharger emploi du temps',
                 onPressed: () => _openExportSheet(),
               ),
-              if (_session.canViewConflictsAndGenerate)
+              if (_session.canViewConflictsAndGenerate) ...[
+                IconButton(
+                  icon: const Icon(Icons.drag_indicator_rounded,
+                      color: AppTheme.primaryBlue),
+                  tooltip: 'Préparation Drag & Drop',
+                  onPressed: _openDragDropPlanner,
+                ),
                 IconButton(
                   icon: const Icon(Icons.auto_fix_high_rounded,
                       color: AppTheme.secondaryCyan),
                   tooltip: 'Génération assistée de planning',
                   onPressed: _openAssistedGenerator,
                 ),
+              ],
             ],
             bottom: TabBar(
               controller: _tabController,
