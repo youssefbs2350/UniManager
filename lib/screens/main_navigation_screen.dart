@@ -355,41 +355,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text(
-                  'SIMULER UN RÔLE (DÉMO CDC 1.2)',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF94A3B8),
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<UserRole>(
-                  initialValue: _sessionController.role,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    prefixIcon: Icon(Icons.verified_user_outlined, size: 18),
-                  ),
-                  items: UserRole.values
-                      .map((r) => DropdownMenuItem(
-                            value: r,
-                            child: Text(
-                              r.label,
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      _sessionController.setRole(val);
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Mode Nuit',

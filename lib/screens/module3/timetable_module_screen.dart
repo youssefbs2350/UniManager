@@ -334,26 +334,6 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
           appBar: AppBar(
             title: const Text('Cours & Emploi du temps'),
             actions: [
-              PopupMenuButton<UserRole>(
-                tooltip: 'Changer de profil (Démo CDC)',
-                icon: Icon(_session.role.icon, color: _session.role.color),
-                onSelected: (role) => _session.setRole(role),
-                itemBuilder: (_) => UserRole.values
-                    .map((r) => PopupMenuItem(
-                          value: r,
-                          child: Row(
-                            children: [
-                              Icon(r.icon, size: 18, color: r.color),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text(r.label)),
-                              if (_session.role == r)
-                                const Icon(Icons.check,
-                                    size: 16, color: AppTheme.secondaryCyan),
-                            ],
-                          ),
-                        ))
-                    .toList(),
-              ),
               IconButton(
                 icon: Icon(
                   _themeController.isDarkMode

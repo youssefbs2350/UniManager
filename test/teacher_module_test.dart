@@ -23,9 +23,11 @@ void main() {
     await tester.pumpAndSettle();
 
     if (find.byType(LoginScreen).evaluate().isNotEmpty) {
-      await tester.ensureVisible(find.text('Administrateur'));
+      await tester.enterText(find.byType(TextFormField).at(0), 'admin@unimanager.edu');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Admin@2026');
+      await tester.ensureVisible(find.text('Se connecter'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Administrateur'));
+      await tester.tap(find.text('Se connecter'));
       await tester.pumpAndSettle();
     }
 

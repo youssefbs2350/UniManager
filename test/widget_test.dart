@@ -33,10 +33,12 @@ void main() {
     // Arrivée sur l'écran de connexion
     expect(find.byType(LoginScreen), findsOneWidget);
 
-    // Connexion rapide avec le compte Administrateur de démonstration
-    await tester.ensureVisible(find.text('Administrateur'));
+    // Connexion par email + mot de passe Administrateur (sans accès rapide)
+    await tester.enterText(find.byType(TextFormField).at(0), 'admin@unimanager.edu');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Admin@2026');
+    await tester.ensureVisible(find.text('Se connecter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Administrateur'));
+    await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();
 
     expect(find.text('Gestion des Étudiants'), findsOneWidget);

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../models/auth_user_model.dart';
 import '../services/auth_repository.dart';
 import '../services/student_api_service.dart';
 import '../theme/app_theme.dart';
@@ -94,16 +93,8 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _quickDemoLogin(String email, String password) async {
-    _emailController.text = email;
-    _passwordController.text = password;
-    await _submitLogin();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return AuthShell(
       title: 'Connexion au portail',
       subtitle: 'Accédez à votre espace universitaire sécurisé',
@@ -282,73 +273,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ],
             ),
-
-            const Divider(height: 24),
-
-            Text(
-              'ACCÈS RAPIDE (COMPTES DE DÉMONSTRATION)',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.9,
-                color: isDark
-                    ? const Color(0xFF94A3B8)
-                    : const Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildDemoChip(
-                  role: UserRole.admin,
-                  email: 'admin@unimanager.edu',
-                  password: 'Admin@2026',
-                ),
-                _buildDemoChip(
-                  role: UserRole.enseignant,
-                  email: 'prof.chaima@unimanager.edu',
-                  password: 'Prof@2026',
-                ),
-                _buildDemoChip(
-                  role: UserRole.scolarite,
-                  email: 'scolarite@unimanager.edu',
-                  password: 'Scol@2026',
-                ),
-                _buildDemoChip(
-                  role: UserRole.etudiant,
-                  email: 'yasmine.benali@unimanager.edu',
-                  password: 'Etud@2026',
-                ),
-              ],
-            ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildDemoChip({
-    required UserRole role,
-    required String email,
-    required String password,
-  }) {
-    return ActionChip(
-      avatar: Icon(role.icon, size: 15, color: role.color),
-      label: Text(
-        role.label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: role.color,
-        ),
-      ),
-      backgroundColor: role.color.withValues(alpha: 0.08),
-      side: BorderSide(color: role.color.withValues(alpha: 0.3)),
-      onPressed: _isSubmitting ? null : () => _quickDemoLogin(email, password),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
 import 'package:unimanager/models/course_schedule_models.dart';
@@ -24,9 +25,11 @@ void main() {
     await tester.pumpAndSettle();
 
     if (find.byType(LoginScreen).evaluate().isNotEmpty) {
-      await tester.ensureVisible(find.text('Administrateur'));
+      await tester.enterText(find.byType(TextFormField).at(0), 'admin@unimanager.edu');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Admin@2026');
+      await tester.ensureVisible(find.text('Se connecter'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Administrateur'));
+      await tester.tap(find.text('Se connecter'));
       await tester.pumpAndSettle();
     }
 
@@ -222,9 +225,11 @@ void main() {
     await tester.pumpAndSettle();
 
     if (find.byType(LoginScreen).evaluate().isNotEmpty) {
-      await tester.ensureVisible(find.text('Administrateur'));
+      await tester.enterText(find.byType(TextFormField).at(0), 'admin@unimanager.edu');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Admin@2026');
+      await tester.ensureVisible(find.text('Se connecter'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Administrateur'));
+      await tester.tap(find.text('Se connecter'));
       await tester.pumpAndSettle();
     }
 
