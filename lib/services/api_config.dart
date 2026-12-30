@@ -13,12 +13,20 @@ class ApiConfig {
   /// Port unifié du serveur Spring Boot (8081 pour éviter le conflit avec Oracle sur 8080)
   static const int port = 8081;
 
+  /// URL de production injectée au build (--dart-define=API_BASE_URL=https://.../api)
+  static const String envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   /// Pour tester sur un téléphone physique en Wi-Fi, mettez l'IP locale du PC
   static const String customHostIp = '';
 
   static String? authToken;
 
   static String get baseUrl {
+    if (envApiBaseUrl.isNotEmpty) {
+      return envApiBaseUrl.endsWith('/')
+          ? envApiBaseUrl.substring(0, envApiBaseUrl.length - 1)
+          : envApiBaseUrl;
+    }
     if (customHostIp.isNotEmpty) {
       return 'http://$customHostIp:$port/api';
     }
