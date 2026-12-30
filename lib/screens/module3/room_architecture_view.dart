@@ -29,6 +29,7 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
   String _customStart = '08:30';
   String _customEnd = '10:30';
   String? _selectedBuilding;
+  String _statusFilter = 'all'; // all, free, busy, maint
 
   String get _activeStart => _selectedSlotIndex >= 0
       ? CourseScheduleRepository.standardTimeSlots[_selectedSlotIndex][0]
@@ -255,6 +256,55 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                   ),
                 ],
                 const SizedBox(height: 12),
+                if (UserSessionController().canManageSubjectsAndRooms) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: Icon(
+                        room.disponible
+                            ? Icons.build_circle_outlined
+                            : Icons.check_circle_outline,
+                        color: room.disponible
+                            ? AppTheme.statusSuspended
+                            : AppTheme.statusActive,
+                      ),
+                      label: Text(
+                        room.disponible
+                            ? 'Mettre la salle en maintenance (Indisponible)'
+                            : 'Réouvrir la salle (Disponible)',
+                      ),
+                      onPressed: () async {
+                        try {
+                          await _repo.updateRoom(
+                              room.copyWith(disponible: !room.disponible));
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(room.disponible
+                                    ? '${room.nom} marquée indisponible'
+                                    : '${room.nom} réouverte'),
+                                backgroundColor: AppTheme.statusActive,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(e
+                                    .toString()
+                                    .replaceAll('Exception: ', '')),
+                                backgroundColor: AppTheme.statusError,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (room.disponible &&
                     occupying == null &&
                     UserSessionController().canManageCoursesAndSchedule)
@@ -294,14 +344,24 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
     final subtitleColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-    final filteredRooms = _selectedBuilding == null
+    final buildingRooms = _selectedBuilding == null
         ? widget.rooms
         : widget.rooms.where((r) => r.batiment == _selectedBuilding).toList();
+
+    final filteredRooms = buildingRooms.where((r) {
+      if (_statusFilter == 'all') return true;
+      final occ = _repo.getRoomOccupationAt(
+          r.id, _selectedDate, _activeStart, _activeEnd);
+      if (_statusFilter == 'maint') return !r.disponible;
+      if (_statusFilter == 'free') return r.disponible && occ == null;
+      if (_statusFilter == 'busy') return r.disponible && occ != null;
+      return true;
+    }).toList();
 
     int freeCount = 0;
     int busyCount = 0;
     int maintCount = 0;
-    for (final r in filteredRooms) {
+    for (final r in buildingRooms) {
       if (!r.disponible) {
         maintCount++;
       } else if (_repo.getRoomOccupationAt(
@@ -401,16 +461,39 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                     ),
                     const SizedBox(height: 10),
                     Wrap(
-                      spacing: 10,
+                      spacing: 8,
                       runSpacing: 6,
                       children: [
-                        _legendPill(
-                            'Libres : $freeCount', AppTheme.statusActive),
-                        _legendPill(
-                            'Occupées : $busyCount', AppTheme.statusError),
+                        ChoiceChip(
+                          label: Text('Toutes (${buildingRooms.length})'),
+                          selected: _statusFilter == 'all',
+                          onSelected: (_) =>
+                              setState(() => _statusFilter = 'all'),
+                        ),
+                        ChoiceChip(
+                          label: Text('Libres : $freeCount'),
+                          selected: _statusFilter == 'free',
+                          selectedColor:
+                              AppTheme.statusActive.withOpacity(0.18),
+                          onSelected: (_) =>
+                              setState(() => _statusFilter = 'free'),
+                        ),
+                        ChoiceChip(
+                          label: Text('Occupées : $busyCount'),
+                          selected: _statusFilter == 'busy',
+                          selectedColor: AppTheme.statusError.withOpacity(0.18),
+                          onSelected: (_) =>
+                              setState(() => _statusFilter = 'busy'),
+                        ),
                         if (maintCount > 0)
-                          _legendPill('Maint. : $maintCount',
-                              AppTheme.statusSuspended),
+                          ChoiceChip(
+                            label: Text('Maint. : $maintCount'),
+                            selected: _statusFilter == 'maint',
+                            selectedColor:
+                                AppTheme.statusSuspended.withOpacity(0.18),
+                            onSelected: (_) =>
+                                setState(() => _statusFilter = 'maint'),
+                          ),
                       ],
                     ),
                   ],
@@ -554,9 +637,9 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final double w = constraints.maxWidth;
-                          final double h = 420;
-                          final Offset center = Offset(w / 2, h * 0.64);
-                          final double outerRadius = math.min(w * 0.44, h * 0.56);
+                          final double h = 470;
+                          final Offset center = Offset(w / 2, h * 0.56);
+                          final double outerRadius = math.min(w * 0.44, h * 0.48);
 
                           return SizedBox(
                             width: w,
@@ -581,15 +664,15 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                                   final t = outerRooms.length == 1
                                       ? 0.5
                                       : i / (outerRooms.length - 1);
-                                  // Arc de -155° à -25° (en haut en hémicycle)
+                                  // Arc de -158° à -22° (en haut en hémicycle)
                                   final angle =
-                                      (-155 + t * 130) * math.pi / 180.0;
+                                      (-158 + t * 136) * math.pi / 180.0;
                                   final rArc = outerRadius * 0.84;
                                   final dx = center.dx + rArc * math.cos(angle);
                                   final dy = center.dy + rArc * math.sin(angle);
                                   return Positioned(
-                                    left: dx - 28,
-                                    top: dy - 26,
+                                    left: dx - 24,
+                                    top: dy - 22,
                                     child: _buildStadiumRoomPod(
                                       room,
                                       isDark,
@@ -600,12 +683,13 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
 
                                 // Zone Centrale (Proche Administration) : pastilles au parterre central
                                 Positioned(
-                                  left: w * 0.16,
-                                  right: w * 0.16,
-                                  top: center.dy - outerRadius * 0.46,
+                                  left: w * 0.12,
+                                  right: w * 0.12,
+                                  top: center.dy - outerRadius * 0.36,
+                                  bottom: 62,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 10),
+                                        horizontal: 10, vertical: 8),
                                     decoration: BoxDecoration(
                                       color: isDark
                                           ? const Color(0xFF111C33)
@@ -619,53 +703,55 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                                         width: 1.8,
                                       ),
                                     ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          width: double.infinity,
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF0F172A),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: const Text(
-                                            'ZONE CENTRALE — PROCHE ADMINISTRATION',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: 0.7,
+                                    child: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF0F172A),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              'ZONE CENTRALE — PROCHE ADMINISTRATION (${centralRooms.length})',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: 0.7,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Wrap(
-                                          alignment: WrapAlignment.center,
-                                          spacing: 14,
-                                          runSpacing: 10,
-                                          children: centralRooms
-                                              .map((room) =>
-                                                  _buildStadiumRoomPod(
-                                                    room,
-                                                    isDark,
-                                                    subtitleColor,
-                                                  ))
-                                              .toList(),
-                                        ),
-                                      ],
+                                          const SizedBox(height: 8),
+                                          Wrap(
+                                            alignment: WrapAlignment.center,
+                                            spacing: 12,
+                                            runSpacing: 8,
+                                            children: centralRooms
+                                                .map((room) =>
+                                                    _buildStadiumRoomPod(
+                                                      room,
+                                                      isDark,
+                                                      subtitleColor,
+                                                    ))
+                                                .toList(),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
 
                                 // Noyau central Administration (en bas au centre, accès vert comme sur un plan de stade)
                                 Positioned(
-                                  left: w * 0.22,
-                                  right: w * 0.22,
-                                  bottom: 10,
+                                  left: w * 0.18,
+                                  right: w * 0.18,
+                                  bottom: 8,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 10),

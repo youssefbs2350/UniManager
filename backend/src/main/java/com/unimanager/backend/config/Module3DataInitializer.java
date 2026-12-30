@@ -161,6 +161,20 @@ public class Module3DataInitializer {
 
                 roomRepo.saveAll(List.of(r1, r2, r3, r4, r5));
             }
+            List<Room> extraRooms = List.of(
+                    buildRoom("room_amphi2", "AMPHI-B", "Amphithéâtre Al-Khwarizmi", "Bâtiment Central", RoomType.amphi, 140, List.of("Double Écran", "Sonorisation")),
+                    buildRoom("room_c01", "C01", "Salle Conférences C01", "Bâtiment Central", RoomType.salle_cours, 60, List.of("Vidéoprojecteur", "Visioconférence")),
+                    buildRoom("room_a102", "A102", "Salle A102", "Bâtiment A", RoomType.salle_cours, 40, List.of("Vidéoprojecteur", "Tableau Blanc")),
+                    buildRoom("room_a201", "A201", "Salle A201", "Bâtiment A", RoomType.salle_cours, 40, List.of("Écran Interactif", "Climatisation")),
+                    buildRoom("room_td201", "TD-201", "Salle TD 201", "Bâtiment B", RoomType.salle_td, 35, List.of("Tableau Blanc", "Vidéoprojecteur")),
+                    buildRoom("room_td202", "TD-202", "Salle TD 202", "Bâtiment B", RoomType.salle_td, 30, List.of("Tableau Blanc")),
+                    buildRoom("room_info3", "INFO-03", "Labo IA & Big Data", "Bloc Informatique", RoomType.labo_info, 28, List.of("28 Postes GPU", "Fibre 1Gbps"))
+            );
+            for (Room er : extraRooms) {
+                if (!roomRepo.existsById(er.getId())) {
+                    roomRepo.save(er);
+                }
+            }
 
             if (courseRepo.count() == 0) {
                 Course c1 = new Course();
@@ -352,5 +366,21 @@ public class Module3DataInitializer {
         s.setStatut(statut);
         s.setNotes(notes);
         return s;
+    }
+
+    private Room buildRoom(
+            String id, String code, String nom, String batiment,
+            RoomType type, int capacite, List<String> equipements
+    ) {
+        Room r = new Room();
+        r.setId(id);
+        r.setCode(code);
+        r.setNom(nom);
+        r.setBatiment(batiment);
+        r.setType(type);
+        r.setCapacite(capacite);
+        r.setEquipements(equipements);
+        r.setDisponible(true);
+        return r;
     }
 }
