@@ -239,10 +239,11 @@ void main() {
     session.setRole(UserRole.etudiant);
     await tester.pumpAndSettle();
 
-    // L'étudiant voit uniquement 'Mon Emploi' et aucun bouton de création
-    expect(find.text('Mon Emploi'), findsOneWidget);
+    // L'étudiant voit uniquement 'Mon Emploi' et aucun onglet Matières/Salles/Enseignants ni bouton de création
+    expect(find.text('Mon Emploi'), findsWidgets);
     expect(find.text('Matières'), findsNothing);
     expect(find.text('Salles'), findsNothing);
+    expect(find.text('Enseignants'), findsNothing);
     expect(find.text('Nouvelle séance'), findsNothing);
 
     // Basculer en Enseignant : voit uniquement Mes Séances & Mes Cours (pas Matières ni Salles)

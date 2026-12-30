@@ -6,6 +6,7 @@ import 'course_schedule_api_service.dart';
 import 'student_api_service.dart';
 import 'student_repository.dart';
 import 'teacher_repository.dart';
+import 'user_session_controller.dart';
 
 class CourseScheduleRepository extends ChangeNotifier {
   static final CourseScheduleRepository _instance =
@@ -44,6 +45,32 @@ class CourseScheduleRepository extends ChangeNotifier {
     _isSyncing = true;
     notifyListeners();
     try {
+      final session = UserSessionController();
+      if (session.isStudentOnly) {
+        final remoteSessions = await _api.fetchSessions();
+        _sessions
+          ..clear()
+          ..addAll(remoteSessions);
+        return;
+      }
+      if (session.isTeacherOnly) {
+        final results = await Future.wait([
+          _api.fetchSubjects(),
+          _api.fetchCourses(),
+          _api.fetchSessions(),
+        ]);
+        _subjects
+          ..clear()
+          ..addAll(results[0] as List<SubjectModel>);
+        _courses
+          ..clear()
+          ..addAll(results[1] as List<CourseModel>);
+        _sessions
+          ..clear()
+          ..addAll(results[2] as List<ScheduleSessionModel>);
+        return;
+      }
+
       final results = await Future.wait([
         _api.fetchSubjects(),
         _api.fetchRooms(),
