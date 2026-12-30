@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/course_schedule_models.dart';
 import 'api_config.dart';
@@ -279,6 +280,58 @@ class CourseScheduleApiService {
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return Map<String, dynamic>.from(
           jsonDecode(utf8.decode(res.bodyBytes)));
+    }
+    throw ApiBusinessException(_extractError(res.body, res.statusCode));
+  }
+
+  Future<Map<String, dynamic>> fetchRoomsAvailability({
+    required DateTime date,
+    String? heureDebut,
+    String? heureFin,
+  }) async {
+    String fmt(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final params = <String, String>{'date': fmt(date)};
+    if (heureDebut != null && heureDebut.isNotEmpty) {
+      params['heureDebut'] = heureDebut;
+    }
+    if (heureFin != null && heureFin.isNotEmpty) {
+      params['heureFin'] = heureFin;
+    }
+    final uri = Uri.parse('${ApiConfig.timetableEndpoint}/rooms-availability')
+        .replace(queryParameters: params);
+    final res = await http
+        .get(uri, headers: ApiConfig.headers)
+        .timeout(const Duration(seconds: 5));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return Map<String, dynamic>.from(
+          jsonDecode(utf8.decode(res.bodyBytes)));
+    }
+    throw ApiBusinessException(_extractError(res.body, res.statusCode));
+  }
+
+  Future<Uint8List> exportTimetableBytes({
+    required bool isTeacher,
+    String? target,
+    DateTime? startDate,
+    DateTime? endDate,
+    String format = 'pdf',
+  }) async {
+    String fmt(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final params = <String, String>{'format': format};
+    if (target != null && target.isNotEmpty) {
+      params[isTeacher ? 'enseignant' : 'classe'] = target;
+    }
+    if (startDate != null) params['startDate'] = fmt(startDate);
+    if (endDate != null) params['endDate'] = fmt(endDate);
+
+    final path = isTeacher ? 'export/teacher' : 'export/class';
+    final uri = Uri.parse('${ApiConfig.timetableEndpoint}/$path')
+        .replace(queryParameters: params);
+    final res = await http.get(uri).timeout(const Duration(seconds: 10));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return res.bodyBytes;
     }
     throw ApiBusinessException(_extractError(res.body, res.statusCode));
   }

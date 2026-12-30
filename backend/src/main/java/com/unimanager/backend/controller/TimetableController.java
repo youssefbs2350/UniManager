@@ -2,9 +2,12 @@ package com.unimanager.backend.controller;
 
 import com.unimanager.backend.model.ScheduleSession;
 import com.unimanager.backend.service.ScheduleSessionService;
+import com.unimanager.backend.service.TimetableExportService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,9 +21,11 @@ import java.util.Map;
 public class TimetableController {
 
     private final ScheduleSessionService sessionService;
+    private final TimetableExportService exportService;
 
-    public TimetableController(ScheduleSessionService sessionService) {
+    public TimetableController(ScheduleSessionService sessionService, TimetableExportService exportService) {
         this.sessionService = sessionService;
+        this.exportService = exportService;
     }
 
     @GetMapping("/sessions")
@@ -84,5 +89,68 @@ public class TimetableController {
     @GetMapping("/stats")
     public ResponseEntity<Map<String, Object>> getStats() {
         return ResponseEntity.ok(sessionService.getStats());
+    }
+
+    @GetMapping("/rooms-availability")
+    public ResponseEntity<Map<String, Object>> getRoomsAvailability(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String heureDebut,
+            @RequestParam(required = false) String heureFin
+    ) {
+        return ResponseEntity.ok(sessionService.getRoomsHourlyAvailability(date, heureDebut, heureFin));
+    }
+
+    @GetMapping("/export/teacher")
+    public ResponseEntity<byte[]> exportTeacherTimetable(
+            @RequestParam(required = false) String enseignant,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false, defaultValue = "pdf") String format
+    ) {
+        String target = (enseignant == null || enseignant.isBlank()) ? "Tous les enseignants" : enseignant.trim();
+        List<ScheduleSession> sessions = sessionService.getSessions(
+                null, startDate, endDate, null, null,
+                (enseignant == null || enseignant.isBlank()) ? null : enseignant, null, null
+        );
+        return buildExportResponse("Enseignant", target, startDate, endDate, sessions, format, "emploi_enseignant");
+    }
+
+    @GetMapping("/export/class")
+    public ResponseEntity<byte[]> exportClassTimetable(
+            @RequestParam(required = false) String classe,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false, defaultValue = "pdf") String format
+    ) {
+        String target = (classe == null || classe.isBlank()) ? "Toutes les classes" : classe.trim();
+        List<ScheduleSession> sessions = sessionService.getSessions(
+                null, startDate, endDate,
+                (classe == null || classe.isBlank()) ? null : classe, null, null, null, null
+        );
+        return buildExportResponse("Classe", target, startDate, endDate, sessions, format, "emploi_classe");
+    }
+
+    private ResponseEntity<byte[]> buildExportResponse(
+            String scopeLabel,
+            String target,
+            LocalDate startDate,
+            LocalDate endDate,
+            List<ScheduleSession> sessions,
+            String format,
+            String baseFileName
+    ) {
+        String safeSlug = target.replaceAll("[^A-Za-z0-9_-]", "_");
+        if ("csv".equalsIgnoreCase(format)) {
+            byte[] csv = exportService.generateCsv(sessions);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + baseFileName + "_" + safeSlug + ".csv\"")
+                    .body(csv);
+        }
+        byte[] pdf = exportService.generatePdf(scopeLabel, target, startDate, endDate, sessions);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + baseFileName + "_" + safeSlug + ".pdf\"")
+                .body(pdf);
     }
 }

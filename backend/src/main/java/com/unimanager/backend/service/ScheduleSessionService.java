@@ -406,6 +406,98 @@ public class ScheduleSessionService {
         );
     }
 
+    /**
+     * Retourne la disponibilité horaire de chaque salle (et regroupement par bâtiment pour le plan architectural).
+     */
+    public Map<String, Object> getRoomsHourlyAvailability(LocalDate date, String heureDebut, String heureFin) {
+        LocalDate targetDate = date != null ? date : LocalDate.now();
+        List<String[]> slots = List.of(
+                new String[]{"08:30", "10:30"},
+                new String[]{"10:45", "12:45"},
+                new String[]{"14:00", "16:00"},
+                new String[]{"16:15", "18:15"}
+        );
+
+        LocalTime customStart = (heureDebut != null && !heureDebut.isBlank()) ? parseTime(heureDebut, "heureDebut") : null;
+        LocalTime customEnd = (heureFin != null && !heureFin.isBlank()) ? parseTime(heureFin, "heureFin") : null;
+        if (customStart != null && customEnd != null && !customEnd.isAfter(customStart)) {
+            throw new IllegalArgumentException("L'heure de fin doit être postérieure à l'heure de début.");
+        }
+
+        List<Room> rooms = roomRepository.findAll().stream()
+                .filter(r -> !r.isArchived())
+                .sorted(Comparator.comparing(Room::getBatiment, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Room::getCode, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<ScheduleSession> daySessions = sessionRepository.findByDate(targetDate).stream()
+                .filter(s -> s.getStatut() != SessionStatus.annulee)
+                .toList();
+
+        List<Map<String, Object>> roomStatuses = new ArrayList<>();
+        for (Room room : rooms) {
+            List<ScheduleSession> roomSessions = daySessions.stream()
+                    .filter(s -> room.getId().equals(s.getSalleId()))
+                    .sorted(Comparator.comparing(ScheduleSession::getHeureDebut))
+                    .toList();
+
+            List<Map<String, Object>> slotDetails = new ArrayList<>();
+            for (String[] slot : slots) {
+                LocalTime sStart = parseTime(slot[0], "slotStart");
+                LocalTime sEnd = parseTime(slot[1], "slotEnd");
+                ScheduleSession occupying = roomSessions.stream()
+                        .filter(rs -> timesOverlap(sStart, sEnd,
+                                parseTime(rs.getHeureDebut(), "rsStart"),
+                                parseTime(rs.getHeureFin(), "rsEnd")))
+                        .findFirst()
+                        .orElse(null);
+
+                String status = !room.isDisponible()
+                        ? "INDISPONIBLE"
+                        : (occupying != null ? "OCCUPEE" : "LIBRE");
+
+                Map<String, Object> slotMap = new LinkedHashMap<>();
+                slotMap.put("heureDebut", slot[0]);
+                slotMap.put("heureFin", slot[1]);
+                slotMap.put("status", status);
+                if (occupying != null) {
+                    slotMap.put("session", occupying);
+                }
+                slotDetails.add(slotMap);
+            }
+
+            String selectedStatus = !room.isDisponible() ? "INDISPONIBLE" : "LIBRE";
+            ScheduleSession selectedOccupying = null;
+            if (room.isDisponible() && customStart != null && customEnd != null) {
+                selectedOccupying = roomSessions.stream()
+                        .filter(rs -> timesOverlap(customStart, customEnd,
+                                parseTime(rs.getHeureDebut(), "rsStart"),
+                                parseTime(rs.getHeureFin(), "rsEnd")))
+                        .findFirst()
+                        .orElse(null);
+                if (selectedOccupying != null) {
+                    selectedStatus = "OCCUPEE";
+                }
+            }
+
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("room", room);
+            entry.put("selectedStatus", selectedStatus);
+            if (selectedOccupying != null) {
+                entry.put("selectedSession", selectedOccupying);
+            }
+            entry.put("slots", slotDetails);
+            entry.put("daySessions", roomSessions);
+            roomStatuses.add(entry);
+        }
+
+        return Map.of(
+                "date", targetDate.toString(),
+                "slots", slots.stream().map(s -> Map.of("heureDebut", s[0], "heureFin", s[1])).toList(),
+                "rooms", roomStatuses
+        );
+    }
+
     private void hydrateAndValidate(ScheduleSession session, String excludeId) {
         if (session.getDate() == null) {
             throw new IllegalArgumentException("La date de la séance est obligatoire.");

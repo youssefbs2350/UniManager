@@ -7,12 +7,18 @@ class SessionFormScreen extends StatefulWidget {
   final ScheduleSessionModel? sessionToEdit;
   final CourseModel? prefillCourse;
   final DateTime? initialDate;
+  final String? initialRoomId;
+  final String? initialStartTime;
+  final String? initialEndTime;
 
   const SessionFormScreen({
     super.key,
     this.sessionToEdit,
     this.prefillCourse,
     this.initialDate,
+    this.initialRoomId,
+    this.initialStartTime,
+    this.initialEndTime,
   });
 
   @override
@@ -77,9 +83,15 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
             ? _repo.availableTeachers.first
             : '',
       );
-      _selectedRoomId =
-          _repo.rooms.isNotEmpty ? _repo.rooms.first.id : null;
+      _selectedRoomId = widget.initialRoomId ??
+          (_repo.rooms.isNotEmpty ? _repo.rooms.first.id : null);
       _selectedDate = widget.initialDate ?? DateTime.now();
+      if (widget.initialStartTime != null) {
+        _startTime = _parseTime(widget.initialStartTime!);
+      }
+      if (widget.initialEndTime != null) {
+        _endTime = _parseTime(widget.initialEndTime!);
+      }
       _notesController = TextEditingController();
     }
   }

@@ -838,6 +838,93 @@ class CourseScheduleRepository extends ChangeNotifier {
     return list;
   }
 
+  // --- Disponibilité horaire des salles & Maquette architecturale ---
+
+  static const List<List<String>> standardTimeSlots = [
+    ['08:30', '10:30'],
+    ['10:45', '12:45'],
+    ['14:00', '16:00'],
+    ['16:15', '18:15'],
+  ];
+
+  List<String> get availableBuildings {
+    final set = <String>{};
+    for (final r in rooms) {
+      if (r.batiment.trim().isNotEmpty) set.add(r.batiment.trim());
+    }
+    final list = set.toList()..sort();
+    return list;
+  }
+
+  List<ScheduleSessionModel> getRoomSessionsForDay(
+      String roomId, DateTime date) {
+    final list = _sessions
+        .where((s) =>
+            s.statut != SessionStatus.annulee &&
+            s.salleId == roomId &&
+            _isSameDay(s.date, date))
+        .toList();
+    list.sort((a, b) => a.heureDebut.compareTo(b.heureDebut));
+    return list;
+  }
+
+  ScheduleSessionModel? getRoomOccupationAt(
+    String roomId,
+    DateTime date,
+    String heureDebut,
+    String heureFin,
+  ) {
+    final start = _toMinutes(heureDebut);
+    final end = _toMinutes(heureFin);
+    if (end <= start) return null;
+
+    for (final s in _sessions) {
+      if (s.statut == SessionStatus.annulee) continue;
+      if (s.salleId != roomId || !_isSameDay(s.date, date)) continue;
+      final oStart = _toMinutes(s.heureDebut);
+      final oEnd = _toMinutes(s.heureFin);
+      if (start < oEnd && end > oStart) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  List<ScheduleSessionModel> getSessionsForExport({
+    required bool isTeacher,
+    String? target,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    final sOnly = startDate != null
+        ? DateTime(startDate.year, startDate.month, startDate.day)
+        : null;
+    final eOnly = endDate != null
+        ? DateTime(endDate.year, endDate.month, endDate.day)
+        : null;
+
+    final list = _sessions.where((s) {
+      if (s.statut == SessionStatus.annulee) return false;
+      final d = DateTime(s.date.year, s.date.month, s.date.day);
+      if (sOnly != null && d.isBefore(sOnly)) return false;
+      if (eOnly != null && d.isAfter(eOnly)) return false;
+      if (target != null && target.isNotEmpty) {
+        if (isTeacher) {
+          return s.enseignantNom.toLowerCase() == target.toLowerCase();
+        } else {
+          return s.classe.toLowerCase() == target.toLowerCase();
+        }
+      }
+      return true;
+    }).toList();
+
+    list.sort((a, b) {
+      final cmp = a.date.compareTo(b.date);
+      return cmp != 0 ? cmp : a.heureDebut.compareTo(b.heureDebut);
+    });
+    return list;
+  }
+
   List<SubjectModel> filterSubjects({
     String query = '',
     String? filiere,

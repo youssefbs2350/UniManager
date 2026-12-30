@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/main.dart';
 import 'package:unimanager/models/course_schedule_models.dart';
+import 'package:unimanager/screens/module3/room_architecture_view.dart';
 import 'package:unimanager/screens/module3/timetable_module_screen.dart';
 import 'package:unimanager/services/api_config.dart';
 import 'package:unimanager/services/course_schedule_repository.dart';
+import 'package:unimanager/services/timetable_export_helper.dart';
 
 void main() {
   setUpAll(() {
@@ -34,7 +37,14 @@ void main() {
 
     await tester.tap(find.text('Salles'));
     await tester.pumpAndSettle();
+    expect(find.byType(RoomArchitectureView), findsOneWidget);
+    expect(find.text('Plan Architecture'), findsOneWidget);
+    expect(find.text('Dispos / Heure'), findsOneWidget);
     expect(find.text('Salle A101'), findsOneWidget);
+
+    await tester.tap(find.text('Dispos / Heure'));
+    await tester.pumpAndSettle();
+    expect(find.text('A101'), findsOneWidget);
   });
 
   test('Module 3 CDC rules - time ordering, room/teacher/class conflict & assisted planning',
@@ -115,5 +125,41 @@ void main() {
     expect(generated['unplacedCount'], equals(0));
 
     await repo.deleteSession('ses_valid_test');
+  });
+
+  test('Module 3 room hourly availability & teacher/class PDF/CSV export',
+      () async {
+    final repo = CourseScheduleRepository();
+    final teacherSessions = repo.getSessionsForExport(
+      isTeacher: true,
+      target: 'Dr. Nadia Benjelloun',
+    );
+    expect(teacherSessions, isNotEmpty);
+
+    final classSessions = repo.getSessionsForExport(
+      isTeacher: false,
+      target: 'L3-GL-A',
+    );
+    expect(classSessions, isNotEmpty);
+
+    final pdfBytes = await TimetableExportHelper.generatePdfBytes(
+      scopeLabel: 'Enseignant',
+      targetName: 'Dr. Nadia Benjelloun',
+      sessions: teacherSessions,
+    );
+    expect(pdfBytes.length, greaterThan(500));
+
+    final csvBytes = TimetableExportHelper.generateCsvBytes(classSessions);
+    final csvStr = utf8.decode(csvBytes);
+    expect(csvStr.contains('L3-GL-A'), isTrue);
+    expect(csvStr.contains('GL301'), isTrue);
+
+    final occ = repo.getRoomOccupationAt(
+      teacherSessions.first.salleId,
+      teacherSessions.first.date,
+      teacherSessions.first.heureDebut,
+      teacherSessions.first.heureFin,
+    );
+    expect(occ, isNotNull);
   });
 }

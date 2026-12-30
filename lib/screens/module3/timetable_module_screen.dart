@@ -7,12 +7,15 @@ import '../../theme/app_theme.dart';
 import '../../widgets/stat_card.dart';
 import 'assisted_schedule_sheet.dart';
 import 'course_form_screen.dart';
+import 'room_architecture_view.dart';
 import 'room_form_screen.dart';
 import 'session_detail_sheet.dart';
 import 'session_form_screen.dart';
 import 'subject_form_screen.dart';
+import 'timetable_export_sheet.dart';
 
 enum PlanningScope { all, student, classe, teacher, room }
+enum RoomViewMode { blueprint, matrix, list }
 
 class TimetableModuleScreen extends StatefulWidget {
   const TimetableModuleScreen({super.key});
@@ -50,6 +53,7 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
   // Rooms tab state
   final TextEditingController _roomSearchCtrl = TextEditingController();
   RoomType? _roomTypeFilter;
+  RoomViewMode _roomViewMode = RoomViewMode.blueprint;
 
   @override
   void initState() {
@@ -99,6 +103,25 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
       ),
       builder: (_) =>
           AssistedScheduleSheet(weekStart: _startOfWeek(_focusedDate)),
+    );
+  }
+
+  void _openExportSheet({bool? forceTeacher, String? target}) {
+    final bool isTeacher =
+        forceTeacher ?? (_scope == PlanningScope.teacher);
+    final String? initialTarget = target ??
+        (isTeacher ? _selectedTeacher : _selectedClasse);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => TimetableExportSheet(
+        weekStart: _startOfWeek(_focusedDate),
+        initialIsTeacher: isTeacher,
+        initialTarget: initialTarget,
+      ),
     );
   }
 
@@ -318,6 +341,11 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                       ),
                   ],
                 ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.download_rounded),
+                tooltip: 'Télécharger emplois (Enseignants / Classes)',
+                onPressed: () => _openExportSheet(),
               ),
               IconButton(
                 icon: const Icon(Icons.auto_fix_high_rounded,
@@ -559,8 +587,33 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-              child: _buildScopeTargetDropdown(
-                  students, classes, teachers, rooms),
+              child: Column(
+                children: [
+                  _buildScopeTargetDropdown(
+                      students, classes, teachers, rooms),
+                  if (_scope == PlanningScope.teacher ||
+                      _scope == PlanningScope.classe) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.download_rounded, size: 18),
+                        label: Text(
+                          _scope == PlanningScope.teacher
+                              ? 'Télécharger l\'emploi de cet enseignant (PDF / CSV)'
+                              : 'Télécharger l\'emploi de cette classe (PDF / CSV)',
+                        ),
+                        onPressed: () => _openExportSheet(
+                          forceTeacher: _scope == PlanningScope.teacher,
+                          target: _scope == PlanningScope.teacher
+                              ? _selectedTeacher
+                              : _selectedClasse,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
 
@@ -1444,6 +1497,33 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: SegmentedButton<RoomViewMode>(
+              segments: const [
+                ButtonSegment(
+                  value: RoomViewMode.blueprint,
+                  label: Text('Plan Architecture'),
+                  icon: Icon(Icons.map_outlined, size: 16),
+                ),
+                ButtonSegment(
+                  value: RoomViewMode.matrix,
+                  label: Text('Dispos / Heure'),
+                  icon: Icon(Icons.grid_on_rounded, size: 16),
+                ),
+                ButtonSegment(
+                  value: RoomViewMode.list,
+                  label: Text('Liste'),
+                  icon: Icon(Icons.view_list_outlined, size: 16),
+                ),
+              ],
+              selected: {_roomViewMode},
+              onSelectionChanged: (val) =>
+                  setState(() => _roomViewMode = val.first),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
             child: TextField(
               controller: _roomSearchCtrl,
               onChanged: (_) => setState(() {}),
@@ -1504,7 +1584,14 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                   },
                 ),
               )
-            : SliverPadding(
+            : (_roomViewMode != RoomViewMode.list
+                ? SliverToBoxAdapter(
+                    child: RoomArchitectureView(
+                      showHourlyMatrix: _roomViewMode == RoomViewMode.matrix,
+                      rooms: filtered,
+                    ),
+                  )
+                : SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 90),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
@@ -1637,7 +1724,7 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                     childCount: filtered.length,
                   ),
                 ),
-              ),
+              )),
       ],
     );
   }

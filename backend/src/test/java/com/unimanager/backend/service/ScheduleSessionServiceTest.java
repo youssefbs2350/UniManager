@@ -176,4 +176,41 @@ class ScheduleSessionServiceTest {
         assertEquals(1, result.get("generatedCount"));
         assertEquals(0, result.get("unplacedCount"));
     }
+
+    @Test
+    void shouldComputeRoomsHourlyAvailabilityAndExportPdfAndCsv() {
+        LocalDate date = LocalDate.of(2026, 12, 30);
+
+        ScheduleSession occupied = new ScheduleSession();
+        occupied.setId("ses_occ");
+        occupied.setMatiereId("sub_gl301");
+        occupied.setMatiereCode("GL301");
+        occupied.setMatiereLibelle("Architecture Microservices");
+        occupied.setSalleId("room_a101");
+        occupied.setSalleNom("Salle A101");
+        occupied.setClasse("L3-GL-A");
+        occupied.setGroupe("Classe entière");
+        occupied.setEnseignantNom("Dr. Nadia Benjelloun");
+        occupied.setDate(date);
+        occupied.setHeureDebut("08:30");
+        occupied.setHeureFin("10:30");
+        occupied.setStatut(SessionStatus.confirmee);
+
+        when(roomRepo.findAll()).thenReturn(List.of(room));
+        when(sessionRepo.findByDate(date)).thenReturn(List.of(occupied));
+
+        Map<String, Object> availability = service.getRoomsHourlyAvailability(date, "08:30", "10:30");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> roomsList = (List<Map<String, Object>>) availability.get("rooms");
+        assertEquals(1, roomsList.size());
+        assertEquals("OCCUPEE", roomsList.get(0).get("selectedStatus"));
+
+        TimetableExportService exportService = new TimetableExportService();
+        byte[] pdfBytes = exportService.generatePdf("Classe", "L3-GL-A", date, date.plusDays(4), List.of(occupied));
+        assertTrue(pdfBytes.length > 500);
+        byte[] csvBytes = exportService.generateCsv(List.of(occupied));
+        String csvText = new String(csvBytes);
+        assertTrue(csvText.contains("GL301"));
+        assertTrue(csvText.contains("L3-GL-A"));
+    }
 }
