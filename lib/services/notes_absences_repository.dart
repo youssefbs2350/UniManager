@@ -279,6 +279,68 @@ class NotesAbsencesRepository extends ChangeNotifier {
     return rankings..sort((a, b) => b.average.compareTo(a.average));
   }
 
+  /// Classement dans toute la faculté (toutes classes confondues)
+  List<StudentAcademicRankingEntry> computeFacultyRankings() {
+    final students = StudentRepository().activeDirectoryStudents;
+    final scored = students.map((s) {
+      final avg = computeStudentAverage(s.id);
+      final unj = _absences
+          .where((a) =>
+              a.studentId == s.id && a.statut == AbsenceStatut.non_justifiee)
+          .length;
+      return (student: s, avg: avg, unj: unj);
+    }).toList()
+      ..sort((a, b) => b.avg.compareTo(a.avg));
+
+    return [
+      for (int i = 0; i < scored.length; i++)
+        StudentAcademicRankingEntry(
+          studentId: scored[i].student.id,
+          matricule: scored[i].student.matricule,
+          studentNom: scored[i].student.nomComplet,
+          classe: scored[i].student.classe,
+          average: scored[i].avg,
+          rank: i + 1,
+          totalClassmates: scored.length,
+          unjustifiedAbsences: scored[i].unj,
+        ),
+    ];
+  }
+
+  /// Résumé anonyme du classement (classe + toute la fac) pour un étudiant
+  StudentRankingSummary getStudentRankingSummary(Student student) {
+    final classList = computeClassRankings(student.classe);
+    final classEntry =
+        classList.where((r) => r.studentId == student.id).firstOrNull;
+    final classAvgMean = classList.isEmpty
+        ? computeStudentAverage(student.id)
+        : double.parse((classList.fold<double>(0, (s, r) => s + r.average) /
+                classList.length)
+            .toStringAsFixed(2));
+
+    final facList = computeFacultyRankings();
+    final facEntry =
+        facList.where((r) => r.studentId == student.id).firstOrNull;
+    final facAvgMean = facList.isEmpty
+        ? computeStudentAverage(student.id)
+        : double.parse((facList.fold<double>(0, (s, r) => s + r.average) /
+                facList.length)
+            .toStringAsFixed(2));
+
+    final myAvg = computeStudentAverage(student.id);
+    return StudentRankingSummary(
+      studentId: student.id,
+      classe: student.classe,
+      average: myAvg,
+      classRank: classEntry?.rank ?? 1,
+      classTotal: classEntry?.totalClassmates ?? 1,
+      classAverage: classAvgMean,
+      facultyRank: facEntry?.rank ?? 1,
+      facultyTotal: facEntry?.totalClassmates ?? 1,
+      facultyAverage: facAvgMean,
+    );
+  }
+
   /// Publie les notes agrégées vers Module 1 (Student.historique & statut)
   Future<void> publishAnnualResultToStudent(
     Student student, {

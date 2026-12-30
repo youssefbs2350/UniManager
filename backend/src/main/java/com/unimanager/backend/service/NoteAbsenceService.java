@@ -340,6 +340,85 @@ public class NoteAbsenceService {
     }
 
     public Map<String, Object> getDashboardStats() {
+        return getDashboardStats(null, null);
+    }
+
+    public Map<String, Object> getStudentRankingSummary(String studentId) {
+        Student student = studentService.getStudentById(studentId);
+        List<Student> allActive = studentRepo.findByArchivedFalse();
+        if (allActive.isEmpty()) {
+            allActive = List.of(student);
+        }
+
+        double myAvg = computeOverallAverageForStudent(student);
+        List<Student> classmates = allActive.stream()
+                .filter(s -> student.getClasse() != null && student.getClasse().equalsIgnoreCase(s.getClasse()))
+                .toList();
+        if (classmates.isEmpty()) {
+            classmates = List.of(student);
+        }
+
+        List<Double> classAvgs = classmates.stream().map(this::computeOverallAverageForStudent).toList();
+        int classRank = 1;
+        for (double a : classAvgs) {
+            if (a > myAvg) classRank++;
+        }
+        double classAvgMean = round2(classAvgs.stream().mapToDouble(Double::doubleValue).average().orElse(myAvg));
+
+        List<Double> facAvgs = allActive.stream().map(this::computeOverallAverageForStudent).toList();
+        int facultyRank = 1;
+        for (double a : facAvgs) {
+            if (a > myAvg) facultyRank++;
+        }
+        double facultyAvgMean = round2(facAvgs.stream().mapToDouble(Double::doubleValue).average().orElse(myAvg));
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("studentId", student.getId());
+        summary.put("classe", student.getClasse());
+        summary.put("average", myAvg);
+        summary.put("classRank", classRank);
+        summary.put("classTotal", classmates.size());
+        summary.put("classAverage", classAvgMean);
+        summary.put("facultyRank", facultyRank);
+        summary.put("facultyTotal", allActive.size());
+        summary.put("facultyAverage", facultyAvgMean);
+        return summary;
+    }
+
+    private double computeOverallAverageForStudent(Student s) {
+        List<NoteRecord> sNotes = noteRepo.findByStudentId(s.getId());
+        if (!sNotes.isEmpty()) {
+            double sum = sNotes.stream().mapToDouble(n -> n.getValeur() * n.getCoefficient()).sum();
+            double coef = sNotes.stream().mapToDouble(NoteRecord::getCoefficient).sum();
+            return round2(sum / Math.max(1.0, coef));
+        }
+        if (s.getHistorique() != null && !s.getHistorique().isEmpty()) {
+            return round2(s.getHistorique().get(s.getHistorique().size() - 1).getAverage());
+        }
+        return 0.0;
+    }
+
+    public Map<String, Object> getDashboardStats(UserRole role, String userIdentity) {
+        if (role == UserRole.ETUDIANT && userIdentity != null && !userIdentity.isBlank()) {
+            String sid = userIdentity.trim();
+            List<NoteRecord> myNotes = noteRepo.findByStudentId(sid);
+            List<AbsenceRecord> myAbsences = absenceRepo.findByStudentId(sid);
+            long pending = myAbsences.stream().filter(a -> "en_attente".equalsIgnoreCase(a.getStatut())).count();
+            long unjustified = myAbsences.stream().filter(a -> "non_justifiee".equalsIgnoreCase(a.getStatut())).count();
+            Map<String, Object> ranking = getStudentRankingSummary(sid);
+
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("totalNotes", myNotes.size());
+            out.put("totalAbsences", myAbsences.size());
+            out.put("pendingJustifications", pending);
+            out.put("unjustifiedAbsences", unjustified);
+            out.put("ranking", ranking);
+            out.put("classAverages", List.of());
+            out.put("lowAverageAlerts", List.of());
+            out.put("highAbsenceAlerts", List.of());
+            out.put("missingGradeAlerts", List.of());
+            return out;
+        }
         List<Student> students = studentRepo.findByArchivedFalse();
         Map<String, List<Student>> byClass = new TreeMap<>();
         for (Student s : students) {

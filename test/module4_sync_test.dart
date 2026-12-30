@@ -145,6 +145,45 @@ void main() {
     expect(chaimaSubjects.map((s) => s.code), contains('GL303'));
     expect(chaimaSubjects.map((s) => s.code), isNot(contains('IAD401')));
     expect(chaimaSessions.every((s) => s.enseignantNom.contains('Chaima Mansour')), isTrue);
+
+    // 6. Étudiant : classement classe + fac sans exposer les autres étudiants
+    final summary = notesRepo.getStudentRankingSummary(student);
+    expect(summary.classRank, greaterThanOrEqualTo(1));
+    expect(summary.classTotal, greaterThanOrEqualTo(1));
+    expect(summary.facultyRank, greaterThanOrEqualTo(1));
+    expect(summary.facultyTotal, greaterThanOrEqualTo(summary.classTotal));
+
+    sessionCtrl.setRole(UserRole.administrateur);
+  });
+
+  testWidgets('Student dashboard and rankings hide other students',
+      (WidgetTester tester) async {
+    final sessionCtrl = UserSessionController();
+    sessionCtrl.setStudentDemoIdentity(
+      id: 'std_01',
+      name: 'Yasmine Benali',
+      classe: 'L3-GL-A',
+    );
+    sessionCtrl.setRole(UserRole.etudiant);
+
+    await tester.pumpWidget(const MaterialApp(home: NotesAbsencesScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Classements'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Classement dans ma classe'), findsOneWidget);
+    expect(find.textContaining('Classement dans toute la fac'), findsOneWidget);
+    expect(find.text('Karim El Amrani'), findsNothing);
+    expect(find.text('Salma Tazi'), findsNothing);
+
+    await tester.tap(find.text('Tableau de bord'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mon classement'), findsOneWidget);
+    expect(find.text('Dans toute la fac'), findsOneWidget);
+    expect(find.text('Mes alertes personnelles'), findsOneWidget);
+    expect(find.textContaining('Karim El Amrani'), findsNothing);
+    expect(find.textContaining('Salma Tazi'), findsNothing);
+
     sessionCtrl.setRole(UserRole.administrateur);
   });
 }

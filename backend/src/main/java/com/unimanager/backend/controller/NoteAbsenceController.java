@@ -131,8 +131,25 @@ public class NoteAbsenceController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/api/notes/student-ranking/{studentId}")
+    public ResponseEntity<Map<String, Object>> getStudentRanking(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestHeader(value = "X-User-Identity", required = false) String userIdentity,
+            @PathVariable String studentId
+    ) {
+        UserRole role = accessControl.resolveRole(userRole);
+        String effectiveId = (role == UserRole.ETUDIANT && userIdentity != null && !userIdentity.isBlank())
+                ? userIdentity.trim()
+                : studentId;
+        return ResponseEntity.ok(service.getStudentRankingSummary(effectiveId));
+    }
+
     @GetMapping("/api/notes-dashboard")
-    public ResponseEntity<Map<String, Object>> getDashboard() {
-        return ResponseEntity.ok(service.getDashboardStats());
+    public ResponseEntity<Map<String, Object>> getDashboard(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestHeader(value = "X-User-Identity", required = false) String userIdentity
+    ) {
+        UserRole role = accessControl.resolveRole(userRole);
+        return ResponseEntity.ok(service.getDashboardStats(role, userIdentity));
     }
 }

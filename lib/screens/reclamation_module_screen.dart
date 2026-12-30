@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/reclamation_model.dart';
 import '../services/reclamation_api_service.dart';
 import '../services/reclamation_repository.dart';
+import '../services/user_session_controller.dart';
 import '../theme/app_theme.dart';
 
 class ReclamationModuleScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
     with SingleTickerProviderStateMixin {
   final ReclamationRepository _repo = ReclamationRepository();
   final ReclamationApiService _api = ReclamationApiService();
+  final UserSessionController _session = UserSessionController();
   final TextEditingController _searchController = TextEditingController();
   late final TabController _tabs;
   ReclamationStatus? _status;
@@ -25,7 +27,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: _session.isStudentOnly ? 1 : 2, vsync: this);
     _repo.seedIfEmpty();
     _repo.sync();
   }
@@ -40,6 +42,13 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
   List<ReclamationModel> get _filtered {
     final query = _searchController.text.trim().toLowerCase();
     return _repo.items.where((item) {
+      if (_session.isStudentOnly &&
+          _session.studentId.isNotEmpty &&
+          item.requesterId != _session.studentId &&
+          item.requesterName.toLowerCase() !=
+              _session.studentName.toLowerCase()) {
+        return false;
+      }
       final matchesQuery = query.isEmpty ||
           item.reference.toLowerCase().contains(query) ||
           item.objet.toLowerCase().contains(query) ||
@@ -65,10 +74,20 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
             title: const Text('Gestion des Réclamations'),
             bottom: TabBar(
               controller: _tabs,
-              tabs: const [
-                Tab(icon: Icon(Icons.inbox_outlined), text: 'Mes réclamations'),
-                Tab(icon: Icon(Icons.dashboard_outlined), text: 'Traitement'),
-              ],
+              tabs: _session.isStudentOnly
+                  ? const [
+                      Tab(
+                          icon: Icon(Icons.inbox_outlined),
+                          text: 'Mes réclamations'),
+                    ]
+                  : const [
+                      Tab(
+                          icon: Icon(Icons.inbox_outlined),
+                          text: 'Mes réclamations'),
+                      Tab(
+                          icon: Icon(Icons.dashboard_outlined),
+                          text: 'Traitement'),
+                    ],
             ),
             actions: [
               IconButton(
@@ -100,10 +119,12 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
           ),
           body: TabBarView(
             controller: _tabs,
-            children: [
-              _buildList(items),
-              _buildStaffDashboard(items, pending, inProgress, resolved),
-            ],
+            children: _session.isStudentOnly
+                ? [_buildList(items)]
+                : [
+                    _buildList(items),
+                    _buildStaffDashboard(items, pending, inProgress, resolved),
+                  ],
           ),
         );
       },

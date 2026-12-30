@@ -168,7 +168,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             currentBody = const AdminAuthScreen();
             break;
           case 6:
-            currentBody = const ReclamationModuleScreen();
+            currentBody = ReclamationModuleScreen(
+              key: ValueKey(_sessionController.role),
+            );
             break;
           default:
             currentBody = _buildPartnerModulePlaceholder(_modules[effectiveIndex]);

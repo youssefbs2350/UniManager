@@ -239,3 +239,27 @@ class StudentAcademicRankingEntry {
     required this.unjustifiedAbsences,
   });
 }
+
+class StudentRankingSummary {
+  final String studentId;
+  final String classe;
+  final double average;
+  final int classRank;
+  final int classTotal;
+  final double classAverage;
+  final int facultyRank;
+  final int facultyTotal;
+  final double facultyAverage;
+
+  const StudentRankingSummary({
+    required this.studentId,
+    required this.classe,
+    required this.average,
+    required this.classRank,
+    required this.classTotal,
+    required this.classAverage,
+    required this.facultyRank,
+    required this.facultyTotal,
+    required this.facultyAverage,
+  });
+}

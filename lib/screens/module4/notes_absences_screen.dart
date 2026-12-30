@@ -385,6 +385,9 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
     final rankEntry = activeStudent != null
         ? rankings.where((r) => r.studentId == activeStudent.id).firstOrNull
         : null;
+    final rankingSummary = activeStudent != null
+        ? _repo.getStudentRankingSummary(activeStudent)
+        : null;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -522,10 +525,18 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                     children: [
                       Chip(
                         avatar: const Icon(Icons.leaderboard_rounded, size: 16),
-                        label: Text(rankEntry != null
-                            ? 'Rang : ${rankEntry.rank} / ${rankEntry.totalClassmates}'
-                            : 'Rang : -'),
+                        label: Text(rankingSummary != null
+                            ? 'Classe : #${rankingSummary.classRank} / ${rankingSummary.classTotal}'
+                            : (rankEntry != null
+                                ? 'Rang : ${rankEntry.rank} / ${rankEntry.totalClassmates}'
+                                : 'Rang : -')),
                       ),
+                      if (rankingSummary != null)
+                        Chip(
+                          avatar: const Icon(Icons.school_outlined, size: 16),
+                          label: Text(
+                              'Fac : #${rankingSummary.facultyRank} / ${rankingSummary.facultyTotal}'),
+                        ),
                       OutlinedButton.icon(
                         onPressed: () => _exportTranscriptPdf(activeStudent),
                         icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
@@ -721,7 +732,120 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
   }
 
   Widget _buildRankingsTab(List<String> classes) {
+    if (_session.isStudentOnly) {
+      final me = _activeStudent;
+      if (me == null) {
+        return const Center(
+            child: Text('Aucune donnée étudiante associée à ce compte.'));
+      }
+      final summary = _repo.getStudentRankingSummary(me);
+      final classPercent = summary.classTotal > 0
+          ? (((summary.classTotal - summary.classRank + 1) /
+                      summary.classTotal) *
+                  100)
+              .round()
+          : 100;
+      final facPercent = summary.facultyTotal > 0
+          ? (((summary.facultyTotal - summary.facultyRank + 1) /
+                      summary.facultyTotal) *
+                  100)
+              .round()
+          : 100;
+
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: AppTheme.primaryBlue,
+                    child: Text(me.initials,
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(me.nomComplet,
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w800)),
+                        Text('${me.matricule} • ${me.classe} • ${me.filiere}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  Chip(
+                    label: Text(
+                      '${summary.average.toStringAsFixed(2)} / 20',
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                    backgroundColor: summary.average >= 10
+                        ? AppTheme.statusActive
+                        : AppTheme.statusError,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(16),
+              leading: CircleAvatar(
+                radius: 24,
+                backgroundColor: summary.classRank == 1
+                    ? AppTheme.statusSuspended
+                    : AppTheme.primaryBlue,
+                child: Text('#${summary.classRank}',
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w800)),
+              ),
+              title: Text('Classement dans ma classe (${summary.classe})',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                  'Rang : ${summary.classRank} sur ${summary.classTotal} étudiant(s) (Top $classPercent%)\n'
+                  'Moyenne de la classe : ${summary.classAverage.toStringAsFixed(2)} / 20'),
+              isThreeLine: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(16),
+              leading: CircleAvatar(
+                radius: 24,
+                backgroundColor: summary.facultyRank == 1
+                    ? AppTheme.statusActive
+                    : AppTheme.secondaryCyan,
+                child: Text('#${summary.facultyRank}',
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w800)),
+              ),
+              title: const Text('Classement dans toute la fac (UniManager)',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                  'Rang : ${summary.facultyRank} sur ${summary.facultyTotal} étudiant(s) (Top $facPercent%)\n'
+                  'Moyenne générale de la fac : ${summary.facultyAverage.toStringAsFixed(2)} / 20'),
+              isThreeLine: true,
+            ),
+          ),
+        ],
+      );
+    }
+
     final rankings = _repo.computeClassRankings(_selectedClasse);
+    final facultyRankings = _repo.computeFacultyRankings();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -736,8 +860,11 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
           onChanged: (v) => setState(() => _selectedClasse = v ?? 'Toutes'),
         ),
         const SizedBox(height: 16),
-        ...rankings.map(
-          (r) => Card(
+        ...rankings.map((r) {
+          final facEntry = facultyRankings
+              .where((f) => f.studentId == r.studentId)
+              .firstOrNull;
+          return Card(
             margin: const EdgeInsets.only(bottom: 10),
             child: ListTile(
               leading: CircleAvatar(
@@ -750,7 +877,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
               ),
               title: Text(r.studentNom),
               subtitle: Text(
-                  '${r.matricule} • ${r.classe} • ${r.unjustifiedAbsences} abs. non justifiée(s)'),
+                  '${r.matricule} • ${r.classe} • Fac #${facEntry?.rank ?? "-"} / ${facEntry?.totalClassmates ?? "-"} • ${r.unjustifiedAbsences} abs. non justifiée(s)'),
               trailing: Text(
                 '${r.average.toStringAsFixed(2)} / 20',
                 style: TextStyle(
@@ -762,13 +889,147 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ],
     );
   }
 
   Widget _buildDashboardTab() {
+    if (_session.isStudentOnly) {
+      final me = _activeStudent;
+      final myId = me?.id ?? _session.studentId;
+      final myNotes = _repo.notes.where((n) => n.studentId == myId).toList();
+      final myAbsences =
+          _repo.absences.where((a) => a.studentId == myId).toList();
+      final myPending = myAbsences
+          .where((a) => a.statut == AbsenceStatut.en_attente)
+          .length;
+      final myUnjustified = myAbsences
+          .where((a) => a.statut == AbsenceStatut.non_justifiee)
+          .length;
+      final summary = me != null ? _repo.getStudentRankingSummary(me) : null;
+      final myAvg = summary?.average ?? _repo.computeStudentAverage(myId);
+
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          GridView.count(
+            crossAxisCount: MediaQuery.of(context).size.width > 700 ? 4 : 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.5,
+            children: [
+              StatCard(
+                title: 'Mes notes',
+                value: myNotes.length.toString(),
+                icon: Icons.grading_rounded,
+                color: AppTheme.primaryBlue,
+              ),
+              StatCard(
+                title: 'Mes absences',
+                value: myAbsences.length.toString(),
+                icon: Icons.event_busy_rounded,
+                color: AppTheme.secondaryCyan,
+              ),
+              StatCard(
+                title: 'En attente',
+                value: myPending.toString(),
+                icon: Icons.pending_actions_rounded,
+                color: AppTheme.statusSuspended,
+              ),
+              StatCard(
+                title: 'Non justifiées',
+                value: myUnjustified.toString(),
+                icon: Icons.warning_amber_rounded,
+                color: AppTheme.statusError,
+              ),
+            ],
+          ),
+          if (summary != null) ...[
+            const SizedBox(height: 18),
+            const Text('Mon classement',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.class_outlined,
+                          color: AppTheme.primaryBlue),
+                      title: Text('#${summary.classRank} / ${summary.classTotal}',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text('Dans ma classe (${summary.classe})'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.account_balance_outlined,
+                          color: AppTheme.secondaryCyan),
+                      title: Text(
+                          '#${summary.facultyRank} / ${summary.facultyTotal}',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: const Text('Dans toute la fac'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 18),
+          const Text('Mes alertes personnelles',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                myAvg >= 10
+                    ? Icons.check_circle_outline
+                    : Icons.trending_down_rounded,
+                color: myAvg >= 10
+                    ? AppTheme.statusActive
+                    : AppTheme.statusError,
+              ),
+              title: Text(
+                myAvg >= 10
+                    ? 'Moyenne satisfaisante (${myAvg.toStringAsFixed(2)}/20)'
+                    : 'Alerte moyenne (${myAvg.toStringAsFixed(2)}/20 < 10)',
+              ),
+              subtitle: Text(myAvg >= 10
+                  ? 'Continuez sur cette lancée.'
+                  : 'Un accompagnement pédagogique est recommandé.'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                myUnjustified >= 2
+                    ? Icons.notifications_active_outlined
+                    : Icons.verified_outlined,
+                color: myUnjustified >= 2
+                    ? AppTheme.statusSuspended
+                    : AppTheme.statusActive,
+              ),
+              title: Text(
+                myUnjustified >= 2
+                    ? 'Assiduité : $myUnjustified absences non justifiées'
+                    : 'Assiduité conforme ($myUnjustified non justifiée)',
+              ),
+              subtitle: Text(myUnjustified >= 2
+                  ? 'Pensez à déposer vos justificatifs dans l\'onglet Absences.'
+                  : 'Aucune alerte d\'assiduité.'),
+            ),
+          ),
+        ],
+      );
+    }
+
     final rankings = _repo.computeClassRankings('Toutes');
     final lowAvgAlerts = rankings.where((r) => r.average > 0 && r.average < 10).toList();
     final highAbsAlerts = rankings.where((r) => r.unjustifiedAbsences >= 2).toList();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/student_model.dart';
 import '../services/student_api_service.dart';
 import '../services/student_repository.dart';
+import '../services/user_session_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/stat_card.dart';
 
@@ -78,9 +79,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AnimatedBuilder(
-      animation: _repo,
+      animation: Listenable.merge([_repo, UserSessionController()]),
       builder: (context, _) {
-        final students = _repo.activeDirectoryStudents;
+        final session = UserSessionController();
+        final allStudents = _repo.activeDirectoryStudents;
+        final students = session.isStudentOnly
+            ? allStudents.where((s) => s.id == session.studentId).toList()
+            : allStudents;
         final atRisk = students.where((s) {
           final avg = s.latestAverage;
           return s.statut == StudentStatus.suspendu ||
@@ -146,13 +151,22 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                     child: Row(
-                      children: [
-                        _quickChip('Compare les alternants et les initiaux'),
-                        const SizedBox(width: 8),
-                        _quickChip('Rédige un email d\'alerte pour les étudiants à risque'),
-                        const SizedBox(width: 8),
-                        _quickChip('Qui est le major et quel est son parcours ?'),
-                      ],
+                      children: session.isStudentOnly
+                          ? [
+                              _quickChip('Analyse mon profil académique'),
+                              const SizedBox(width: 8),
+                              _quickChip('Comment améliorer ma moyenne ?'),
+                              const SizedBox(width: 8),
+                              _quickChip('Conseils pour réussir mon semestre'),
+                            ]
+                          : [
+                              _quickChip('Compare les alternants et les initiaux'),
+                              const SizedBox(width: 8),
+                              _quickChip(
+                                  'Rédige un email d\'alerte pour les étudiants à risque'),
+                              const SizedBox(width: 8),
+                              _quickChip('Qui est le major et quel est son parcours ?'),
+                            ],
                     ),
                   ),
                   Expanded(
@@ -237,7 +251,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
                     children: [
                       Expanded(
                         child: StatCard(
-                          title: 'Moyenne Globale',
+                          title: session.isStudentOnly
+                              ? 'Ma Moyenne'
+                              : 'Moyenne Globale',
                           value: '${globalAvg.toStringAsFixed(1)}/20',
                           icon: Icons.trending_up_rounded,
                           color: AppTheme.statusActive,
@@ -252,21 +268,26 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
                           color: AppTheme.statusError,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: StatCard(
-                          title: 'Alternants',
-                          value: '${_repo.alternantCount}',
-                          icon: Icons.work_outline_rounded,
-                          color: AppTheme.secondaryCyan,
+                      if (!session.isStudentOnly) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: StatCard(
+                            title: 'Alternants',
+                            value: '${_repo.alternantCount}',
+                            icon: Icons.work_outline_rounded,
+                            color: AppTheme.secondaryCyan,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Analyse prédictive par étudiant',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  Text(
+                    session.isStudentOnly
+                        ? 'Mon scoring académique personnel'
+                        : 'Analyse prédictive par étudiant',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 10),
                   ...students.map((s) => _buildPredictionCard(s, isDark)),
