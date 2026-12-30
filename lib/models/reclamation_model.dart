@@ -30,6 +30,12 @@ class ReclamationModel {
   final ReclamationAttachmentModel? attachment;
   final String requesterId;
   final String requesterName;
+  final String? classe;
+  final String? matiereNom;
+  final String? noteId;
+  final String? noteSummary;
+  final String? sessionId;
+  final String? sessionSummary;
   final String? assignedResponsibleId;
   final String? assignedResponsibleName;
   final ReclamationPriority priority;
@@ -47,6 +53,12 @@ class ReclamationModel {
     this.attachment,
     required this.requesterId,
     required this.requesterName,
+    this.classe,
+    this.matiereNom,
+    this.noteId,
+    this.noteSummary,
+    this.sessionId,
+    this.sessionSummary,
     this.assignedResponsibleId,
     this.assignedResponsibleName,
     required this.priority,
@@ -75,6 +87,12 @@ class ReclamationModel {
           : null,
       requesterId: json['requesterId']?.toString() ?? '',
       requesterName: json['requesterName']?.toString() ?? '',
+      classe: json['classe']?.toString(),
+      matiereNom: json['matiereNom']?.toString(),
+      noteId: json['noteId']?.toString(),
+      noteSummary: json['noteSummary']?.toString(),
+      sessionId: json['sessionId']?.toString(),
+      sessionSummary: json['sessionSummary']?.toString(),
       assignedResponsibleId: json['assignedResponsibleId']?.toString(),
       assignedResponsibleName: json['assignedResponsibleName']?.toString(),
       priority: parsePriority(json['priority']?.toString()),
@@ -92,6 +110,12 @@ class ReclamationModel {
         'attachment': attachment?.toJson(),
         'priority': priority.name,
         'requesterName': requesterName,
+        if (classe != null) 'classe': classe,
+        if (matiereNom != null) 'matiereNom': matiereNom,
+        if (noteId != null) 'noteId': noteId,
+        if (noteSummary != null) 'noteSummary': noteSummary,
+        if (sessionId != null) 'sessionId': sessionId,
+        if (sessionSummary != null) 'sessionSummary': sessionSummary,
       };
 }
 

@@ -1,8 +1,13 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../models/course_schedule_models.dart';
+import '../models/notes_absences_models.dart';
 import '../models/reclamation_model.dart';
+import '../services/course_schedule_repository.dart';
+import '../services/notes_absences_repository.dart';
 import '../services/reclamation_api_service.dart';
 import '../services/reclamation_repository.dart';
+import '../services/student_repository.dart';
 import '../services/user_session_controller.dart';
 import '../theme/app_theme.dart';
 
@@ -18,6 +23,9 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
   final ReclamationRepository _repo = ReclamationRepository();
   final ReclamationApiService _api = ReclamationApiService();
   final UserSessionController _session = UserSessionController();
+  final StudentRepository _studentRepo = StudentRepository();
+  final CourseScheduleRepository _scheduleRepo = CourseScheduleRepository();
+  final NotesAbsencesRepository _notesRepo = NotesAbsencesRepository();
   final TextEditingController _searchController = TextEditingController();
   late final TabController _tabs;
   ReclamationStatus? _status;
@@ -254,7 +262,21 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 4),
-            Text('${item.reference} • ${item.category.name.replaceAll('_', ' ')}'),
+            Text('${item.reference} • ${item.category.name.replaceAll('_', ' ')}'
+                '${item.matiereNom != null && item.matiereNom!.isNotEmpty ? " • ${item.matiereNom}" : ""}'
+                '${item.classe != null && item.classe!.isNotEmpty ? " (${item.classe})" : ""}'),
+            if (item.noteSummary != null && item.noteSummary!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(item.noteSummary!,
+                    style: const TextStyle(fontSize: 11.5, color: AppTheme.primaryBlue)),
+              ),
+            if (item.sessionSummary != null && item.sessionSummary!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(item.sessionSummary!,
+                    style: const TextStyle(fontSize: 11.5, color: AppTheme.secondaryCyan)),
+              ),
             const SizedBox(height: 4),
             Row(
               children: [
@@ -329,93 +351,293 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
   Future<void> _showCreateDialog() async {
     final objet = TextEditingController();
     final description = TextEditingController();
-    ReclamationCategory category = ReclamationCategory.AUTRE;
+    ReclamationCategory category = ReclamationCategory.NOTES;
     ReclamationPriority priority = ReclamationPriority.NORMALE;
     ReclamationAttachmentModel? attachment;
+
+    final student = _studentRepo.getById(_session.studentId);
+    final activeClasse = _session.isStudentOnly
+        ? (student?.classe ?? _session.studentClass)
+        : (student?.classe ?? '');
+
+    final classSessions = _scheduleRepo.sessions.where((s) {
+      if (s.statut == SessionStatus.annulee) return false;
+      if (activeClasse.isNotEmpty) {
+        return s.classe.toLowerCase() == activeClasse.toLowerCase();
+      }
+      return true;
+    }).toList();
+
+    final studentNotes = _notesRepo.notes.where((n) {
+      if (_session.isStudentOnly) {
+        return n.studentId == _session.studentId;
+      }
+      if (activeClasse.isNotEmpty) {
+        return n.classe.toLowerCase() == activeClasse.toLowerCase();
+      }
+      return true;
+    }).toList();
+
+    final allowedSubjects = <String>{
+      for (final s in classSessions)
+        if (s.matiereLibelle.isNotEmpty) s.matiereLibelle,
+      for (final c in _scheduleRepo.courses)
+        if (activeClasse.isEmpty ||
+            c.classe.toLowerCase() == activeClasse.toLowerCase())
+          if (c.matiereLibelle.isNotEmpty) c.matiereLibelle,
+      for (final n in studentNotes)
+        if (n.matiereNom.isNotEmpty) n.matiereNom,
+    }.toList()
+      ..sort();
+
+    String? selectedSubject =
+        allowedSubjects.isNotEmpty ? allowedSubjects.first : null;
+    NoteRecordModel? selectedNote =
+        studentNotes.isNotEmpty ? studentNotes.first : null;
+    ScheduleSessionModel? selectedSession =
+        classSessions.isNotEmpty ? classSessions.first : null;
+
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Nouvelle réclamation'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: objet, decoration: const InputDecoration(labelText: 'Objet')),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<ReclamationCategory>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Catégorie'),
-                  items: ReclamationCategory.values
-                      .map((item) => DropdownMenuItem(value: item, child: Text(item.name.replaceAll('_', ' '))))
-                      .toList(),
-                  onChanged: (value) => setDialogState(() => category = value!),
+        builder: (ctx, setDialogState) {
+          final isNoteCategory = category == ReclamationCategory.NOTES;
+          final isScheduleOrAbsenceCategory =
+              category == ReclamationCategory.ABSENCES ||
+                  category == ReclamationCategory.EMPLOI_DU_TEMPS;
+
+          final filteredNotes = selectedSubject == null
+              ? studentNotes
+              : studentNotes
+                  .where((n) => n.matiereNom == selectedSubject)
+                  .toList();
+          if (selectedNote != null &&
+              !filteredNotes.any((n) => n.id == selectedNote!.id)) {
+            selectedNote = filteredNotes.isNotEmpty ? filteredNotes.first : null;
+          }
+
+          final filteredSessions = selectedSubject == null
+              ? classSessions
+              : classSessions
+                  .where((s) => s.matiereLibelle == selectedSubject)
+                  .toList();
+          if (selectedSession != null &&
+              !filteredSessions.any((s) => s.id == selectedSession!.id)) {
+            selectedSession =
+                filteredSessions.isNotEmpty ? filteredSessions.first : null;
+          }
+
+          return AlertDialog(
+            title: const Text('Nouvelle réclamation'),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (activeClasse.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryBlue.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'Classe : $activeClasse • ${allowedSubjects.length} matière(s) suivie(s)',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryBlue,
+                          ),
+                        ),
+                      ),
+                    DropdownButtonFormField<ReclamationCategory>(
+                      isExpanded: true,
+                      initialValue: category,
+                      decoration:
+                          const InputDecoration(labelText: 'Catégorie'),
+                      items: ReclamationCategory.values
+                          .map((item) => DropdownMenuItem(
+                              value: item,
+                              child: Text(item.name.replaceAll('_', ' '))))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => category = value);
+                        }
+                      },
+                    ),
+                    if ((isNoteCategory || isScheduleOrAbsenceCategory) &&
+                        allowedSubjects.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: selectedSubject,
+                        decoration: const InputDecoration(
+                            labelText: 'Matière suivie (mon emploi / classe)'),
+                        items: allowedSubjects
+                            .map((sub) => DropdownMenuItem(
+                                value: sub, child: Text(sub)))
+                            .toList(),
+                        onChanged: (val) => setDialogState(() {
+                          selectedSubject = val;
+                        }),
+                      ),
+                    ],
+                    if (isNoteCategory) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<NoteRecordModel>(
+                        isExpanded: true,
+                        initialValue: selectedNote,
+                        decoration: const InputDecoration(
+                            labelText: 'Note concernée (mes notes)'),
+                        items: filteredNotes
+                            .map((n) => DropdownMenuItem(
+                                value: n,
+                                child: Text(
+                                    '${n.matiereNom} • ${n.type} (${n.valeur}/20)',
+                                    overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: (val) => setDialogState(() {
+                          selectedNote = val;
+                          if (val != null && objet.text.trim().isEmpty) {
+                            objet.text =
+                                'Réclamation note - ${val.matiereNom} (${val.type} : ${val.valeur}/20)';
+                          }
+                        }),
+                      ),
+                    ],
+                    if (isScheduleOrAbsenceCategory) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<ScheduleSessionModel>(
+                        isExpanded: true,
+                        initialValue: selectedSession,
+                        decoration: const InputDecoration(
+                            labelText: 'Séance de mon emploi du temps'),
+                        items: filteredSessions
+                            .map((s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(
+                                    '${s.matiereCode} • ${s.dateIso} ${s.heureDebut}-${s.heureFin} (${s.typeSeance.label})',
+                                    overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: (val) => setDialogState(() {
+                          selectedSession = val;
+                          if (val != null && objet.text.trim().isEmpty) {
+                            objet.text =
+                                'Réclamation séance - ${val.matiereLibelle} (${val.dateIso} ${val.heureDebut})';
+                          }
+                        }),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    TextField(
+                        controller: objet,
+                        decoration:
+                            const InputDecoration(labelText: 'Objet')),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<ReclamationPriority>(
+                      isExpanded: true,
+                      initialValue: priority,
+                      decoration: const InputDecoration(labelText: 'Priorité'),
+                      items: ReclamationPriority.values
+                          .map((item) => DropdownMenuItem(
+                              value: item, child: Text(item.name)))
+                          .toList(),
+                      onChanged: (value) =>
+                          setDialogState(() => priority = value!),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: description,
+                      maxLines: 4,
+                      decoration:
+                          const InputDecoration(labelText: 'Description'),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final result =
+                            await FilePicker.platform.pickFiles(withData: true);
+                        if (result?.files.single.bytes != null) {
+                          final file = result!.files.single;
+                          if (file.bytes != null) {
+                            final uploaded = await _api.uploadAttachment(
+                                file.bytes!, file.name);
+                            setDialogState(() => attachment =
+                                ReclamationAttachmentModel(
+                                    fileId: uploaded['fileId']!,
+                                    fileName: uploaded['fileName']!));
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.attach_file),
+                      label: Text(attachment?.fileName ??
+                          'Ajouter une pièce jointe'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<ReclamationPriority>(
-                  initialValue: priority,
-                  decoration: const InputDecoration(labelText: 'Priorité'),
-                  items: ReclamationPriority.values
-                      .map((item) => DropdownMenuItem(value: item, child: Text(item.name)))
-                      .toList(),
-                  onChanged: (value) => setDialogState(() => priority = value!),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: description,
-                  maxLines: 5,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final result = await FilePicker.platform.pickFiles(withData: true);
-                    if (result?.files.single.bytes != null) {
-                      final file = result!.files.single;
-                      if (file.bytes != null) {
-                        final uploaded = await _api.uploadAttachment(file.bytes!, file.name);
-                        setDialogState(() => attachment = ReclamationAttachmentModel(
-                              fileId: uploaded['fileId']!, fileName: uploaded['fileName']!));
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.attach_file),
-                  label: Text(attachment?.fileName ?? 'Ajouter une pièce jointe'),
-                ),
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-            ElevatedButton(
-              onPressed: () async {
-                if (objet.text.trim().isEmpty || description.text.trim().isEmpty) return;
-                final model = ReclamationModel(
-                  id: '',
-                  reference: '',
-                  objet: objet.text.trim(),
-                  category: category,
-                  description: description.text.trim(),
-                  attachment: attachment,
-                  requesterId: _repo.userId,
-                  requesterName: _repo.userName,
-                  priority: priority,
-                  status: ReclamationStatus.EN_ATTENTE,
-                  dateCreation: DateTime.now(),
-                );
-                try {
-                  await _repo.create(model);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                } catch (error) {
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(error.toString())));
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Annuler')),
+              ElevatedButton(
+                onPressed: () async {
+                  if (objet.text.trim().isEmpty ||
+                      description.text.trim().isEmpty) {
+                    return;
                   }
-                }
-              },
-              child: const Text('Envoyer'),
-            ),
-          ],
-        ),
+                  final String? noteSummary =
+                      (isNoteCategory && selectedNote != null)
+                          ? '${selectedNote!.matiereNom} (${selectedNote!.type} : ${selectedNote!.valeur}/20)'
+                          : null;
+                  final String? sessionSummary =
+                      (isScheduleOrAbsenceCategory && selectedSession != null)
+                          ? '${selectedSession!.matiereLibelle} • ${selectedSession!.dateIso} ${selectedSession!.heureDebut}-${selectedSession!.heureFin}'
+                          : null;
+                  final model = ReclamationModel(
+                    id: '',
+                    reference: '',
+                    objet: objet.text.trim(),
+                    category: category,
+                    description: description.text.trim(),
+                    attachment: attachment,
+                    requesterId: _repo.userId,
+                    requesterName: _repo.userName,
+                    classe: activeClasse.isNotEmpty ? activeClasse : null,
+                    matiereNom: (isNoteCategory || isScheduleOrAbsenceCategory)
+                        ? selectedSubject
+                        : null,
+                    noteId: isNoteCategory ? selectedNote?.id : null,
+                    noteSummary: noteSummary,
+                    sessionId: isScheduleOrAbsenceCategory
+                        ? selectedSession?.id
+                        : null,
+                    sessionSummary: sessionSummary,
+                    priority: priority,
+                    status: ReclamationStatus.EN_ATTENTE,
+                    dateCreation: DateTime.now(),
+                  );
+                  try {
+                    await _repo.create(model);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  } catch (error) {
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(content: Text(error.toString())));
+                    }
+                  }
+                },
+                child: const Text('Envoyer'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -446,12 +668,38 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 6,
                 children: [
                   Chip(label: Text(item.status.name.replaceAll('_', ' '))),
                   Chip(label: Text(item.priority.name)),
                   Chip(label: Text(item.category.name.replaceAll('_', ' '))),
+                  if (item.classe != null && item.classe!.isNotEmpty)
+                    Chip(label: Text('Classe ${item.classe!}')),
+                  if (item.matiereNom != null && item.matiereNom!.isNotEmpty)
+                    Chip(label: Text(item.matiereNom!)),
                 ],
               ),
+              if (item.noteSummary != null && item.noteSummary!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.grading_rounded,
+                      color: AppTheme.primaryBlue),
+                  title: const Text('Note concernée'),
+                  subtitle: Text(item.noteSummary!),
+                ),
+              ],
+              if (item.sessionSummary != null &&
+                  item.sessionSummary!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.event_note_rounded,
+                      color: AppTheme.secondaryCyan),
+                  title: const Text('Séance concernée (Emploi du temps)'),
+                  subtitle: Text(item.sessionSummary!),
+                ),
+              ],
               if (item.attachment != null) ...[
                 const SizedBox(height: 8),
                 ListTile(

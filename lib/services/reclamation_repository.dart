@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/reclamation_model.dart';
 import 'api_config.dart';
 import 'reclamation_api_service.dart';
+import 'user_session_controller.dart';
 
 class ReclamationRepository extends ChangeNotifier {
   static final ReclamationRepository _instance = ReclamationRepository._internal();
@@ -11,9 +12,17 @@ class ReclamationRepository extends ChangeNotifier {
   final ReclamationApiService _api = ReclamationApiService();
   final List<ReclamationModel> _items = [];
   final List<ReclamationNotificationModel> _notifications = [];
-  String userId = 'student-demo';
-  String role = 'ADMINISTRATEUR';
-  String userName = 'Utilisateur UniManager';
+
+  String get userId {
+    final session = UserSessionController();
+    if (session.isStudentOnly) return session.studentId;
+    if (session.isTeacherOnly) return session.teacherName;
+    return 'admin-1';
+  }
+
+  String get role => UserSessionController().role.headerValue;
+
+  String get userName => UserSessionController().activeDisplayName;
 
   List<ReclamationModel> get items => List.unmodifiable(_items);
   List<ReclamationNotificationModel> get notifications => List.unmodifiable(_notifications);

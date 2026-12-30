@@ -5,6 +5,7 @@ import com.unimanager.backend.dto.ReclamationCreateRequest;
 import com.unimanager.backend.dto.ReponseRequest;
 import com.unimanager.backend.model.*;
 import com.unimanager.backend.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -24,6 +25,10 @@ public class ReclamationService {
     private final HistoriqueReclamationMongoRepository historiqueRepository;
     private final NotificationReclamationMongoRepository notificationRepository;
     private final MongoTemplate mongoTemplate;
+    private final StudentMongoRepository studentRepository;
+    private final NoteMongoRepository noteRepository;
+    private final ScheduleSessionMongoRepository sessionRepository;
+    private final CourseMongoRepository courseRepository;
 
     public ReclamationService(
             ReclamationMongoRepository reclamationRepository,
@@ -31,11 +36,30 @@ public class ReclamationService {
             HistoriqueReclamationMongoRepository historiqueRepository,
             NotificationReclamationMongoRepository notificationRepository,
             MongoTemplate mongoTemplate) {
+        this(reclamationRepository, reponseRepository, historiqueRepository, notificationRepository, mongoTemplate,
+                null, null, null, null);
+    }
+
+    @Autowired
+    public ReclamationService(
+            ReclamationMongoRepository reclamationRepository,
+            ReponseReclamationMongoRepository reponseRepository,
+            HistoriqueReclamationMongoRepository historiqueRepository,
+            NotificationReclamationMongoRepository notificationRepository,
+            MongoTemplate mongoTemplate,
+            StudentMongoRepository studentRepository,
+            NoteMongoRepository noteRepository,
+            ScheduleSessionMongoRepository sessionRepository,
+            CourseMongoRepository courseRepository) {
         this.reclamationRepository = reclamationRepository;
         this.reponseRepository = reponseRepository;
         this.historiqueRepository = historiqueRepository;
         this.notificationRepository = notificationRepository;
         this.mongoTemplate = mongoTemplate;
+        this.studentRepository = studentRepository;
+        this.noteRepository = noteRepository;
+        this.sessionRepository = sessionRepository;
+        this.courseRepository = courseRepository;
     }
 
     public boolean isStaff(String role) {
@@ -74,11 +98,87 @@ public class ReclamationService {
         reclamation.setRequesterId(userId);
         reclamation.setRequesterName(request.requesterName() != null && !request.requesterName().isBlank()
                 ? request.requesterName().trim() : requesterName);
+        validateAndBindStudentContext(reclamation, request, userId, role);
         reclamation.setPriority(request.priority() != null ? request.priority() : ReclamationPriority.NORMALE);
         reclamation.setStatus(ReclamationStatus.EN_ATTENTE);
         Reclamation saved = reclamationRepository.save(reclamation);
         addHistory(saved, "CREATION", "Réclamation créée", userId, requesterName);
         return saved;
+    }
+
+    private void validateAndBindStudentContext(Reclamation reclamation, ReclamationCreateRequest request, String userId, String role) {
+        String classe = request.classe();
+        String matiereNom = request.matiereNom();
+        String noteId = request.noteId();
+        String noteSummary = request.noteSummary();
+        String sessionId = request.sessionId();
+        String sessionSummary = request.sessionSummary();
+
+        Student student = (studentRepository != null && userId != null && !userId.isBlank())
+                ? studentRepository.findById(userId).orElse(null)
+                : null;
+        if (student != null && (classe == null || classe.isBlank())) {
+            classe = student.getClasse();
+        }
+
+        if (!isStaff(role) && student != null) {
+            if (noteId != null && !noteId.isBlank() && noteRepository != null) {
+                NoteRecord note = noteRepository.findById(noteId)
+                        .orElseThrow(() -> new IllegalArgumentException("Note introuvable : " + noteId));
+                if (!student.getId().equals(note.getStudentId())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                            "Vous ne pouvez réclamer que sur vos propres notes.");
+                }
+                if (matiereNom == null || matiereNom.isBlank()) matiereNom = note.getMatiereNom();
+                if (noteSummary == null || noteSummary.isBlank()) {
+                    noteSummary = note.getMatiereNom() + " (" + note.getType() + " : " + note.getValeur() + "/20)";
+                }
+            }
+
+            if (sessionId != null && !sessionId.isBlank() && sessionRepository != null) {
+                ScheduleSession session = sessionRepository.findById(sessionId)
+                        .orElseThrow(() -> new IllegalArgumentException("Séance introuvable : " + sessionId));
+                if (student.getClasse() != null && !student.getClasse().equalsIgnoreCase(session.getClasse())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                            "Cette séance n'appartient pas à votre classe (" + student.getClasse() + ").");
+                }
+                if (matiereNom == null || matiereNom.isBlank()) matiereNom = session.getMatiereLibelle();
+                if (sessionSummary == null || sessionSummary.isBlank()) {
+                    sessionSummary = session.getMatiereLibelle() + " • " + session.getDate() + " " + session.getHeureDebut() + "-" + session.getHeureFin();
+                }
+            }
+
+            if (matiereNom != null && !matiereNom.isBlank()
+                    && (request.category() == ReclamationCategory.NOTES
+                    || request.category() == ReclamationCategory.ABSENCES
+                    || request.category() == ReclamationCategory.EMPLOI_DU_TEMPS)) {
+                String targetSubject = matiereNom.trim();
+                boolean allowedInNotes = noteRepository != null && noteRepository.findByStudentId(student.getId())
+                        .stream().anyMatch(n -> n.getMatiereNom() != null && n.getMatiereNom().equalsIgnoreCase(targetSubject));
+                boolean allowedInSchedule = sessionRepository != null && sessionRepository.findAll()
+                        .stream().anyMatch(s -> student.getClasse() != null
+                                && student.getClasse().equalsIgnoreCase(s.getClasse())
+                                && s.getMatiereLibelle() != null
+                                && s.getMatiereLibelle().equalsIgnoreCase(targetSubject));
+                boolean allowedInCourses = courseRepository != null && courseRepository.findAll()
+                        .stream().anyMatch(c -> !c.isArchived()
+                                && student.getClasse() != null
+                                && student.getClasse().equalsIgnoreCase(c.getClasse())
+                                && c.getMatiereLibelle() != null
+                                && c.getMatiereLibelle().equalsIgnoreCase(targetSubject));
+                if (!allowedInNotes && !allowedInSchedule && !allowedInCourses) {
+                    throw new IllegalArgumentException(
+                            "La matière '" + targetSubject + "' ne fait pas partie de votre classe (" + student.getClasse() + ") ni de votre emploi du temps.");
+                }
+            }
+        }
+
+        reclamation.setClasse(classe);
+        reclamation.setMatiereNom(matiereNom);
+        reclamation.setNoteId(noteId);
+        reclamation.setNoteSummary(noteSummary);
+        reclamation.setSessionId(sessionId);
+        reclamation.setSessionSummary(sessionSummary);
     }
 
     private String generateReference() {

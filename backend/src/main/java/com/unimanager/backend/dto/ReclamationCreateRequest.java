@@ -12,5 +12,23 @@ public record ReclamationCreateRequest(
         @NotBlank(message = "La description est obligatoire") String description,
         ReclamationAttachment attachment,
         ReclamationPriority priority,
-        String requesterName
-) {}
+        String requesterName,
+        String classe,
+        String matiereNom,
+        String noteId,
+        String noteSummary,
+        String sessionId,
+        String sessionSummary
+) {
+    public ReclamationCreateRequest(
+            String objet,
+            ReclamationCategory category,
+            String description,
+            ReclamationAttachment attachment,
+            ReclamationPriority priority,
+            String requesterName
+    ) {
+        this(objet, category, description, attachment, priority, requesterName,
+                null, null, null, null, null, null);
+    }
+}

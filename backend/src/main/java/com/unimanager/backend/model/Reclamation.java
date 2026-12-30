@@ -34,6 +34,12 @@ public class Reclamation {
     private ReclamationAttachment attachment;
     private String requesterId;
     private String requesterName;
+    private String classe;
+    private String matiereNom;
+    private String noteId;
+    private String noteSummary;
+    private String sessionId;
+    private String sessionSummary;
     private String assignedResponsibleId;
     private String assignedResponsibleName;
 
@@ -61,6 +67,18 @@ public class Reclamation {
     public void setRequesterId(String requesterId) { this.requesterId = requesterId; }
     public String getRequesterName() { return requesterName; }
     public void setRequesterName(String requesterName) { this.requesterName = requesterName; }
+    public String getClasse() { return classe; }
+    public void setClasse(String classe) { this.classe = classe; }
+    public String getMatiereNom() { return matiereNom; }
+    public void setMatiereNom(String matiereNom) { this.matiereNom = matiereNom; }
+    public String getNoteId() { return noteId; }
+    public void setNoteId(String noteId) { this.noteId = noteId; }
+    public String getNoteSummary() { return noteSummary; }
+    public void setNoteSummary(String noteSummary) { this.noteSummary = noteSummary; }
+    public String getSessionId() { return sessionId; }
+    public void setSessionId(String sessionId) { this.sessionId = sessionId; }
+    public String getSessionSummary() { return sessionSummary; }
+    public void setSessionSummary(String sessionSummary) { this.sessionSummary = sessionSummary; }
     public String getAssignedResponsibleId() { return assignedResponsibleId; }
     public void setAssignedResponsibleId(String assignedResponsibleId) { this.assignedResponsibleId = assignedResponsibleId; }
     public String getAssignedResponsibleName() { return assignedResponsibleName; }

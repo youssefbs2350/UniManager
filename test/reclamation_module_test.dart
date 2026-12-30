@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unimanager/models/reclamation_model.dart';
 import 'package:unimanager/screens/reclamation_module_screen.dart';
 import 'package:unimanager/services/api_config.dart';
+import 'package:unimanager/services/user_session_controller.dart';
 
 void main() {
   setUpAll(() {
@@ -18,6 +19,33 @@ void main() {
     expect(find.text('Gestion des Réclamations'), findsOneWidget);
     expect(find.text('Mes réclamations'), findsOneWidget);
     expect(find.text('Traitement'), findsOneWidget);
+  });
+
+  testWidgets('Student reclamation creation scopes to own class and subjects',
+      (WidgetTester tester) async {
+    final session = UserSessionController();
+    session.setStudentDemoIdentity(
+      id: 'std_01',
+      name: 'Yasmine Benali',
+      classe: 'L3-GL-A',
+    );
+    session.setRole(UserRole.etudiant);
+
+    await tester.pumpWidget(const MaterialApp(home: ReclamationModuleScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Traitement'), findsNothing);
+
+    await tester.tap(find.text('Nouvelle réclamation'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Classe : L3-GL-A'), findsOneWidget);
+    expect(find.text('Note concernée (mes notes)'), findsOneWidget);
+    expect(find.text('Machine Learning Avancé'), findsNothing);
+
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    session.setRole(UserRole.administrateur);
   });
 
   test('Complaint JSON parsing maps statuses and categories', () {
