@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/course_schedule_repository.dart';
 import '../../services/timetable_export_helper.dart';
+import '../../services/user_session_controller.dart';
 import '../../theme/app_theme.dart';
 
 class TimetableExportSheet extends StatefulWidget {
@@ -31,8 +32,17 @@ class _TimetableExportSheetState extends State<TimetableExportSheet> {
   @override
   void initState() {
     super.initState();
-    _isTeacher = widget.initialIsTeacher;
-    _selectedTarget = widget.initialTarget;
+    final session = UserSessionController();
+    if (session.isTeacherOnly) {
+      _isTeacher = true;
+      _selectedTarget = session.teacherName;
+    } else if (session.isStudentOnly) {
+      _isTeacher = false;
+      _selectedTarget = session.studentClass;
+    } else {
+      _isTeacher = widget.initialIsTeacher;
+      _selectedTarget = widget.initialTarget;
+    }
   }
 
   String _fmt(DateTime d) =>
@@ -139,55 +149,75 @@ class _TimetableExportSheetState extends State<TimetableExportSheet> {
                 ],
               ),
               const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                      value: false,
-                      label: Text('Par Classe'),
-                      icon: Icon(Icons.class_outlined, size: 17),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: Text('Par Enseignant'),
-                      icon: Icon(Icons.badge_outlined, size: 17),
-                    ),
-                  ],
-                  selected: {_isTeacher},
-                  onSelectionChanged: (val) {
-                    setState(() {
-                      _isTeacher = val.first;
-                      _selectedTarget = null;
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String?>(
-                initialValue: _selectedTarget,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: _isTeacher
-                      ? 'Choisir un enseignant'
-                      : 'Choisir une classe',
-                  prefixIcon: Icon(
-                      _isTeacher ? Icons.person_outline : Icons.class_outlined),
-                ),
-                items: [
-                  DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text(_isTeacher
-                        ? 'Tous les enseignants'
-                        : 'Toutes les classes'),
+              if (!UserSessionController().isTeacherOnly &&
+                  !UserSessionController().isStudentOnly) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        label: Text('Par Classe'),
+                        icon: Icon(Icons.class_outlined, size: 17),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Par Enseignant'),
+                        icon: Icon(Icons.badge_outlined, size: 17),
+                      ),
+                    ],
+                    selected: {_isTeacher},
+                    onSelectionChanged: (val) {
+                      setState(() {
+                        _isTeacher = val.first;
+                        _selectedTarget = null;
+                      });
+                    },
                   ),
-                  ...targets.map((t) => DropdownMenuItem<String?>(
-                        value: t,
-                        child: Text(t, overflow: TextOverflow.ellipsis),
-                      )),
-                ],
-                onChanged: (val) => setState(() => _selectedTarget = val),
-              ),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String?>(
+                  initialValue: _selectedTarget,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: _isTeacher
+                        ? 'Choisir un enseignant'
+                        : 'Choisir une classe',
+                    prefixIcon: Icon(_isTeacher
+                        ? Icons.person_outline
+                        : Icons.class_outlined),
+                  ),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(_isTeacher
+                          ? 'Tous les enseignants'
+                          : 'Toutes les classes'),
+                    ),
+                    ...targets.map((t) => DropdownMenuItem<String?>(
+                          value: t,
+                          child: Text(t, overflow: TextOverflow.ellipsis),
+                        )),
+                  ],
+                  onChanged: (val) => setState(() => _selectedTarget = val),
+                ),
+              ] else ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryBlue.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _isTeacher
+                        ? 'Enseignant connecté : $_selectedTarget'
+                        : 'Classe de l\'étudiant connecté : $_selectedTarget',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               const Text(
                 'Période & Format',

@@ -7,6 +7,7 @@ import 'package:unimanager/screens/module3/timetable_module_screen.dart';
 import 'package:unimanager/services/api_config.dart';
 import 'package:unimanager/services/course_schedule_repository.dart';
 import 'package:unimanager/services/timetable_export_helper.dart';
+import 'package:unimanager/services/user_session_controller.dart';
 
 void main() {
   setUpAll(() {
@@ -161,5 +162,72 @@ void main() {
       teacherSessions.first.heureFin,
     );
     expect(occ, isNotNull);
+  });
+
+  test('Module 3 CDC 1.2 roles & permissions matrix', () {
+    final session = UserSessionController();
+
+    session.setRole(UserRole.administrateur);
+    expect(session.canManageSubjectsAndRooms, isTrue);
+    expect(session.canManageCoursesAndSchedule, isTrue);
+    expect(session.canViewConflictsAndGenerate, isTrue);
+    expect(session.canExportTeacher, isTrue);
+    expect(session.canExportClass, isTrue);
+
+    session.setRole(UserRole.responsablePedagogique);
+    expect(session.canManageSubjectsAndRooms, isFalse);
+    expect(session.canManageCoursesAndSchedule, isTrue);
+    expect(session.canViewConflictsAndGenerate, isTrue);
+    expect(session.canViewSubjects, isTrue);
+
+    session.setRole(UserRole.enseignant);
+    expect(session.canManageSubjectsAndRooms, isFalse);
+    expect(session.canManageCoursesAndSchedule, isFalse);
+    expect(session.canViewConflictsAndGenerate, isFalse);
+    expect(session.canViewRooms, isTrue);
+    expect(session.canExportTeacher, isTrue);
+    expect(session.canExportClass, isFalse);
+
+    session.setRole(UserRole.etudiant);
+    expect(session.canManageSubjectsAndRooms, isFalse);
+    expect(session.canManageCoursesAndSchedule, isFalse);
+    expect(session.canViewSubjects, isFalse);
+    expect(session.canViewCourses, isFalse);
+    expect(session.canViewRooms, isFalse);
+    expect(session.canExportTeacher, isFalse);
+    expect(session.canExportClass, isTrue);
+
+    // Restaurer le rôle par défaut
+    session.setRole(UserRole.administrateur);
+  });
+
+  testWidgets('Module 3 UI adapts tabs and actions to active user role',
+      (WidgetTester tester) async {
+    final session = UserSessionController();
+    session.setRole(UserRole.etudiant);
+
+    await tester.pumpWidget(const UniManagerApp());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+
+    // L'étudiant voit uniquement 'Mon Emploi' et aucun bouton de création
+    expect(find.text('Mon Emploi'), findsOneWidget);
+    expect(find.text('Matières'), findsNothing);
+    expect(find.text('Salles'), findsNothing);
+    expect(find.text('Nouvelle séance'), findsNothing);
+
+    // Basculer en Enseignant : voit Mes Séances, Mes Cours, Salles mais sans bouton d'ajout
+    session.setRole(UserRole.enseignant);
+    await tester.pumpAndSettle();
+    expect(find.text('Mes Séances'), findsOneWidget);
+    expect(find.text('Mes Cours'), findsOneWidget);
+    expect(find.text('Salles'), findsOneWidget);
+    expect(find.text('Nouvelle séance'), findsNothing);
+
+    session.setRole(UserRole.administrateur);
+    await tester.pumpAndSettle();
   });
 }

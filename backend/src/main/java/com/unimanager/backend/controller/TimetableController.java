@@ -1,6 +1,9 @@
 package com.unimanager.backend.controller;
 
+import com.unimanager.backend.config.ForbiddenActionException;
 import com.unimanager.backend.model.ScheduleSession;
+import com.unimanager.backend.model.UserRole;
+import com.unimanager.backend.service.Module3AccessControl;
 import com.unimanager.backend.service.ScheduleSessionService;
 import com.unimanager.backend.service.TimetableExportService;
 import jakarta.validation.Valid;
@@ -22,14 +25,22 @@ public class TimetableController {
 
     private final ScheduleSessionService sessionService;
     private final TimetableExportService exportService;
+    private final Module3AccessControl accessControl;
 
-    public TimetableController(ScheduleSessionService sessionService, TimetableExportService exportService) {
+    public TimetableController(
+            ScheduleSessionService sessionService,
+            TimetableExportService exportService,
+            Module3AccessControl accessControl
+    ) {
         this.sessionService = sessionService;
         this.exportService = exportService;
+        this.accessControl = accessControl;
     }
 
     @GetMapping("/sessions")
     public ResponseEntity<List<ScheduleSession>> getSessions(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestHeader(value = "X-User-Identity", required = false) String userIdentity,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
@@ -39,8 +50,36 @@ public class TimetableController {
             @RequestParam(required = false) String salleId,
             @RequestParam(required = false) String studentId
     ) {
+        UserRole role = accessControl.resolveRole(userRole);
+        String effectiveClasse = classe;
+        String effectiveTeacher = enseignant;
+        String effectiveStudentId = studentId;
+        String effectiveSalleId = salleId;
+
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            if (enseignant != null && !enseignant.isBlank() && !enseignant.trim().equalsIgnoreCase(userIdentity.trim())) {
+                throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : vous ne pouvez consulter que vos propres séances.");
+            }
+            effectiveTeacher = userIdentity.trim();
+        } else if (role == UserRole.ETUDIANT && userIdentity != null && !userIdentity.isBlank()) {
+            // Pour un étudiant, X-User-Identity contient soit son studentId, soit sa classe
+            if (enseignant != null && !enseignant.isBlank()) {
+                throw new ForbiddenActionException("Accès refusé (ETUDIANT) : consultation du planning enseignant non autorisée.");
+            }
+            if (salleId != null && !salleId.isBlank()) {
+                throw new ForbiddenActionException("Accès refusé (ETUDIANT) : consultation du planning par salle non autorisée.");
+            }
+            if (userIdentity.startsWith("std_")) {
+                effectiveStudentId = userIdentity.trim();
+                effectiveClasse = null;
+            } else {
+                effectiveClasse = userIdentity.trim();
+                effectiveStudentId = null;
+            }
+        }
+
         return ResponseEntity.ok(
-                sessionService.getSessions(date, startDate, endDate, classe, groupe, enseignant, salleId, studentId)
+                sessionService.getSessions(date, startDate, endDate, effectiveClasse, groupe, effectiveTeacher, effectiveSalleId, effectiveStudentId)
         );
     }
 
@@ -50,39 +89,58 @@ public class TimetableController {
     }
 
     @PostMapping("/sessions")
-    public ResponseEntity<ScheduleSession> createSession(@Valid @RequestBody ScheduleSession session) {
+    public ResponseEntity<ScheduleSession> createSession(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @Valid @RequestBody ScheduleSession session
+    ) {
+        accessControl.requireScheduleManager(userRole, "planifier une séance");
         return ResponseEntity.status(HttpStatus.CREATED).body(sessionService.createSession(session));
     }
 
     @PutMapping("/sessions/{id}")
     public ResponseEntity<ScheduleSession> updateSession(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
             @PathVariable String id,
             @Valid @RequestBody ScheduleSession session
     ) {
+        accessControl.requireScheduleManager(userRole, "modifier une séance");
         return ResponseEntity.ok(sessionService.updateSession(id, session));
     }
 
     @DeleteMapping("/sessions/{id}")
-    public ResponseEntity<Void> deleteSession(@PathVariable String id) {
+    public ResponseEntity<Void> deleteSession(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable String id
+    ) {
+        accessControl.requireScheduleManager(userRole, "supprimer une séance");
         sessionService.deleteSession(id);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/sessions/check-conflicts")
     public ResponseEntity<Map<String, Object>> checkConflicts(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
             @RequestBody ScheduleSession candidate,
             @RequestParam(required = false) String excludeId
     ) {
+        accessControl.requireScheduleManager(userRole, "vérifier les conflits");
         return ResponseEntity.ok(sessionService.checkConflicts(candidate, excludeId));
     }
 
     @GetMapping("/conflicts")
-    public ResponseEntity<List<Map<String, Object>>> getAllConflicts() {
+    public ResponseEntity<List<Map<String, Object>>> getAllConflicts(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole
+    ) {
+        accessControl.requireScheduleManager(userRole, "consulter les conflits");
         return ResponseEntity.ok(sessionService.getAllExistingConflicts());
     }
 
     @PostMapping("/generate")
-    public ResponseEntity<Map<String, Object>> generateAssistedSchedule(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<Map<String, Object>> generateAssistedSchedule(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestBody Map<String, Object> request
+    ) {
+        accessControl.requireScheduleManager(userRole, "générer automatiquement le planning");
         return ResponseEntity.ok(sessionService.generateAssistedSchedule(request));
     }
 
@@ -93,39 +151,69 @@ public class TimetableController {
 
     @GetMapping("/rooms-availability")
     public ResponseEntity<Map<String, Object>> getRoomsAvailability(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) String heureDebut,
             @RequestParam(required = false) String heureFin
     ) {
+        accessControl.requireNotStudent(userRole, "les disponibilités des salles");
         return ResponseEntity.ok(sessionService.getRoomsHourlyAvailability(date, heureDebut, heureFin));
     }
 
     @GetMapping("/export/teacher")
     public ResponseEntity<byte[]> exportTeacherTimetable(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestHeader(value = "X-User-Identity", required = false) String userIdentity,
             @RequestParam(required = false) String enseignant,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false, defaultValue = "pdf") String format
     ) {
-        String target = (enseignant == null || enseignant.isBlank()) ? "Tous les enseignants" : enseignant.trim();
+        UserRole role = accessControl.resolveRole(userRole);
+        if (role == UserRole.ETUDIANT) {
+            throw new ForbiddenActionException("Accès refusé (ETUDIANT) : export emploi enseignant non autorisé.");
+        }
+        String effectiveTeacher = enseignant;
+        if (role == UserRole.ENSEIGNANT && userIdentity != null && !userIdentity.isBlank()) {
+            effectiveTeacher = userIdentity.trim();
+        }
+        String target = (effectiveTeacher == null || effectiveTeacher.isBlank()) ? "Tous les enseignants" : effectiveTeacher.trim();
         List<ScheduleSession> sessions = sessionService.getSessions(
                 null, startDate, endDate, null, null,
-                (enseignant == null || enseignant.isBlank()) ? null : enseignant, null, null
+                (effectiveTeacher == null || effectiveTeacher.isBlank()) ? null : effectiveTeacher, null, null
         );
         return buildExportResponse("Enseignant", target, startDate, endDate, sessions, format, "emploi_enseignant");
     }
 
     @GetMapping("/export/class")
     public ResponseEntity<byte[]> exportClassTimetable(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestHeader(value = "X-User-Identity", required = false) String userIdentity,
             @RequestParam(required = false) String classe,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false, defaultValue = "pdf") String format
     ) {
-        String target = (classe == null || classe.isBlank()) ? "Toutes les classes" : classe.trim();
+        UserRole role = accessControl.resolveRole(userRole);
+        if (role == UserRole.ENSEIGNANT) {
+            throw new ForbiddenActionException("Accès refusé (ENSEIGNANT) : export emploi classe non autorisé.");
+        }
+        String effectiveClasse = classe;
+        String effectiveStudentId = null;
+        if (role == UserRole.ETUDIANT && userIdentity != null && !userIdentity.isBlank()) {
+            if (userIdentity.startsWith("std_")) {
+                effectiveStudentId = userIdentity.trim();
+                effectiveClasse = null;
+            } else {
+                effectiveClasse = userIdentity.trim();
+            }
+        }
+        String target = (effectiveClasse == null || effectiveClasse.isBlank())
+                ? (effectiveStudentId != null ? "Ma classe" : "Toutes les classes")
+                : effectiveClasse.trim();
         List<ScheduleSession> sessions = sessionService.getSessions(
                 null, startDate, endDate,
-                (classe == null || classe.isBlank()) ? null : classe, null, null, null, null
+                effectiveClasse, null, null, null, effectiveStudentId
         );
         return buildExportResponse("Classe", target, startDate, endDate, sessions, format, "emploi_classe");
     }

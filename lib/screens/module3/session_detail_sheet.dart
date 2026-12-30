@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/course_schedule_models.dart';
 import '../../services/course_schedule_repository.dart';
+import '../../services/user_session_controller.dart';
 import '../../theme/app_theme.dart';
 import 'session_form_screen.dart';
 
@@ -124,83 +125,108 @@ class SessionDetailSheet extends StatelessWidget {
                 _detailRow(Icons.notes_rounded, 'Notes / Contenu',
                     session.notes, subtitleColor),
               const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Modifier'),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                SessionFormScreen(sessionToEdit: session),
-                          ),
-                        );
-                      },
-                    ),
+              if (!UserSessionController().canManageCoursesAndSchedule)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.secondaryCyan.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.statusError,
-                        foregroundColor: Colors.white,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.lock_outline_rounded,
+                          size: 18, color: AppTheme.secondaryCyan),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Consultation en lecture seule (${UserSessionController().roleLabel}).',
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Supprimer'),
-                      onPressed: () async {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Supprimer la séance ?'),
-                            content: Text(
-                                'Voulez-vous supprimer la séance de ${session.matiereLibelle} (${session.heureDebut}-${session.heureFin}) ?'),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Annuler'),
-                              ),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppTheme.statusError),
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Supprimer'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirm == true) {
-                          try {
-                            await repo.deleteSession(session.id);
-                            if (context.mounted) {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Séance supprimée'),
-                                  backgroundColor: AppTheme.statusActive,
+                    ],
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Modifier'),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  SessionFormScreen(sessionToEdit: session),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.statusError,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Supprimer'),
+                        onPressed: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Supprimer la séance ?'),
+                              content: Text(
+                                  'Voulez-vous supprimer la séance de ${session.matiereLibelle} (${session.heureDebut}-${session.heureFin}) ?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Annuler'),
                                 ),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                      e.toString().replaceAll('Exception: ', '')),
-                                  backgroundColor: AppTheme.statusError,
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppTheme.statusError),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Supprimer'),
                                 ),
-                              );
+                              ],
+                            ),
+                          );
+                          if (confirm == true) {
+                            try {
+                              await repo.deleteSession(session.id);
+                              if (context.mounted) {
+                                Navigator.pop(context);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Séance supprimée'),
+                                    backgroundColor: AppTheme.statusActive,
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(e
+                                        .toString()
+                                        .replaceAll('Exception: ', '')),
+                                    backgroundColor: AppTheme.statusError,
+                                  ),
+                                );
+                              }
                             }
                           }
-                        }
-                      },
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/course_schedule_models.dart';
 import '../../services/course_schedule_repository.dart';
+import '../../services/user_session_controller.dart';
 import '../../theme/app_theme.dart';
 import 'session_detail_sheet.dart';
 import 'session_form_screen.dart';
@@ -201,23 +202,29 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                         style: TextStyle(fontSize: 12, color: subtitleColor),
                       ),
                       trailing: isFree
-                          ? TextButton(
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => SessionFormScreen(
-                                      initialDate: _selectedDate,
-                                      initialRoomId: room.id,
-                                      initialStartTime: sStart,
-                                      initialEndTime: sEnd,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: const Text('Réserver'),
-                            )
+                          ? (UserSessionController().canManageCoursesAndSchedule
+                              ? TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => SessionFormScreen(
+                                          initialDate: _selectedDate,
+                                          initialRoomId: room.id,
+                                          initialStartTime: sStart,
+                                          initialEndTime: sEnd,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: const Text('Réserver'),
+                                )
+                              : const Text('Libre',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppTheme.statusActive,
+                                      fontWeight: FontWeight.w700)))
                           : (occ != null
                               ? TextButton(
                                   onPressed: () {
@@ -247,7 +254,9 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                if (room.disponible && occupying == null)
+                if (room.disponible &&
+                    occupying == null &&
+                    UserSessionController().canManageCoursesAndSchedule)
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
@@ -714,7 +723,10 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                               ? 'Maintenance / Fermée'
                               : (occ != null
                                   ? '${occ.matiereCode} • ${occ.classe}\n${occ.enseignantNom}'
-                                  : 'Disponible • Toucher pour réserver'),
+                                  : (UserSessionController()
+                                          .canManageCoursesAndSchedule
+                                      ? 'Disponible • Toucher pour réserver'
+                                      : 'Disponible • Consultation')),
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
@@ -797,7 +809,9 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
                       InkWell(
                         borderRadius: BorderRadius.circular(8),
                         onTap: () {
-                          if (isFree) {
+                          if (isFree &&
+                              UserSessionController()
+                                  .canManageCoursesAndSchedule) {
                             Navigator.push(
                               context,
                               MaterialPageRoute(

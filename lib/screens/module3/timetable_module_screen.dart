@@ -3,6 +3,7 @@ import '../../models/course_schedule_models.dart';
 import '../../models/student_model.dart';
 import '../../services/course_schedule_repository.dart';
 import '../../services/student_repository.dart';
+import '../../services/user_session_controller.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/stat_card.dart';
 import 'assisted_schedule_sheet.dart';
@@ -16,6 +17,7 @@ import 'timetable_export_sheet.dart';
 
 enum PlanningScope { all, student, classe, teacher, room }
 enum RoomViewMode { blueprint, matrix, list }
+enum _Module3Tab { planning, subjects, courses, rooms }
 
 class TimetableModuleScreen extends StatefulWidget {
   const TimetableModuleScreen({super.key});
@@ -30,6 +32,22 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
   final CourseScheduleRepository _repo = CourseScheduleRepository();
   final StudentRepository _studentRepo = StudentRepository();
   final ThemeController _themeController = ThemeController();
+  final UserSessionController _session = UserSessionController();
+
+  List<_Module3Tab> get _activeTabs {
+    if (_session.isStudentOnly) {
+      return const [_Module3Tab.planning];
+    }
+    if (_session.isTeacherOnly) {
+      return const [_Module3Tab.planning, _Module3Tab.courses, _Module3Tab.rooms];
+    }
+    return const [
+      _Module3Tab.planning,
+      _Module3Tab.subjects,
+      _Module3Tab.courses,
+      _Module3Tab.rooms,
+    ];
+  }
 
   // Planning state
   bool _isWeeklyView = true;
@@ -58,7 +76,7 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: _activeTabs.length, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -218,9 +236,11 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
     );
   }
 
-  Widget _buildFab() {
-    switch (_tabController.index) {
-      case 0:
+  Widget? _buildFab() {
+    final currentTab = _activeTabs[_tabController.index];
+    switch (currentTab) {
+      case _Module3Tab.planning:
+        if (!_session.canManageCoursesAndSchedule) return null;
         return FloatingActionButton.extended(
           backgroundColor: AppTheme.primaryBlue,
           icon: const Icon(Icons.add_alarm_rounded, color: Colors.white),
@@ -236,7 +256,8 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
             );
           },
         );
-      case 1:
+      case _Module3Tab.subjects:
+        if (!_session.canManageSubjectsAndRooms) return null;
         return FloatingActionButton.extended(
           backgroundColor: AppTheme.primaryBlue,
           icon: const Icon(Icons.library_add_rounded, color: Colors.white),
@@ -250,7 +271,8 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
             );
           },
         );
-      case 2:
+      case _Module3Tab.courses:
+        if (!_session.canManageCoursesAndSchedule) return null;
         return FloatingActionButton.extended(
           backgroundColor: AppTheme.primaryBlue,
           icon: const Icon(Icons.add_link_rounded, color: Colors.white),
@@ -264,7 +286,8 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
             );
           },
         );
-      default:
+      case _Module3Tab.rooms:
+        if (!_session.canManageSubjectsAndRooms) return null;
         return FloatingActionButton.extended(
           backgroundColor: AppTheme.primaryBlue,
           icon: const Icon(Icons.add_business_rounded, color: Colors.white),
@@ -296,6 +319,26 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
           appBar: AppBar(
             title: const Text('Cours & Emploi du temps'),
             actions: [
+              PopupMenuButton<UserRole>(
+                tooltip: 'Changer de profil (Démo CDC)',
+                icon: Icon(_session.role.icon, color: _session.role.color),
+                onSelected: (role) => _session.setRole(role),
+                itemBuilder: (_) => UserRole.values
+                    .map((r) => PopupMenuItem(
+                          value: r,
+                          child: Row(
+                            children: [
+                              Icon(r.icon, size: 18, color: r.color),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(r.label)),
+                              if (_session.role == r)
+                                const Icon(Icons.check,
+                                    size: 16, color: AppTheme.secondaryCyan),
+                            ],
+                          ),
+                        ))
+                    .toList(),
+              ),
               IconButton(
                 icon: Icon(
                   _themeController.isDarkMode
@@ -306,65 +349,84 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                     _themeController.isDarkMode ? 'Mode Jour' : 'Mode Nuit',
                 onPressed: () => _themeController.toggleTheme(),
               ),
-              IconButton(
-                tooltip: 'Détection des conflits',
-                onPressed: () => _openConflictsModal(conflicts),
-                icon: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      conflicts.isEmpty
-                          ? Icons.verified_user_outlined
-                          : Icons.warning_amber_rounded,
-                      color: conflicts.isEmpty
-                          ? AppTheme.statusActive
-                          : AppTheme.statusError,
-                    ),
-                    if (conflicts.isNotEmpty)
-                      Positioned(
-                        right: -4,
-                        top: -4,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            color: AppTheme.statusError,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${conflicts.length}',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold),
+              if (_session.canViewConflictsAndGenerate)
+                IconButton(
+                  tooltip: 'Détection des conflits',
+                  onPressed: () => _openConflictsModal(conflicts),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        conflicts.isEmpty
+                            ? Icons.verified_user_outlined
+                            : Icons.warning_amber_rounded,
+                        color: conflicts.isEmpty
+                            ? AppTheme.statusActive
+                            : AppTheme.statusError,
+                      ),
+                      if (conflicts.isNotEmpty)
+                        Positioned(
+                          right: -4,
+                          top: -4,
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: const BoxDecoration(
+                              color: AppTheme.statusError,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${conflicts.length}',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               IconButton(
                 icon: const Icon(Icons.download_rounded),
-                tooltip: 'Télécharger emplois (Enseignants / Classes)',
+                tooltip: 'Télécharger emploi du temps',
                 onPressed: () => _openExportSheet(),
               ),
-              IconButton(
-                icon: const Icon(Icons.auto_fix_high_rounded,
-                    color: AppTheme.secondaryCyan),
-                tooltip: 'Génération assistée de planning',
-                onPressed: _openAssistedGenerator,
-              ),
+              if (_session.canViewConflictsAndGenerate)
+                IconButton(
+                  icon: const Icon(Icons.auto_fix_high_rounded,
+                      color: AppTheme.secondaryCyan),
+                  tooltip: 'Génération assistée de planning',
+                  onPressed: _openAssistedGenerator,
+                ),
             ],
             bottom: TabBar(
               controller: _tabController,
               isScrollable: false,
-              tabs: const [
-                Tab(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    text: 'Planning'),
-                Tab(icon: Icon(Icons.menu_book_outlined), text: 'Matières'),
-                Tab(icon: Icon(Icons.hub_outlined), text: 'Cours'),
-                Tab(icon: Icon(Icons.meeting_room_outlined), text: 'Salles'),
-              ],
+              tabs: _activeTabs.map((t) {
+                switch (t) {
+                  case _Module3Tab.planning:
+                    return Tab(
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      text: _session.isStudentOnly
+                          ? 'Mon Emploi'
+                          : (_session.isTeacherOnly
+                              ? 'Mes Séances'
+                              : 'Planning'),
+                    );
+                  case _Module3Tab.subjects:
+                    return const Tab(
+                        icon: Icon(Icons.menu_book_outlined),
+                        text: 'Matières');
+                  case _Module3Tab.courses:
+                    return Tab(
+                        icon: const Icon(Icons.hub_outlined),
+                        text: _session.isTeacherOnly ? 'Mes Cours' : 'Cours');
+                  case _Module3Tab.rooms:
+                    return const Tab(
+                        icon: Icon(Icons.meeting_room_outlined),
+                        text: 'Salles');
+                }
+              }).toList(),
             ),
           ),
           floatingActionButton: _buildFab(),
@@ -372,12 +434,18 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
             onRefresh: _repo.syncAllWithBackend,
             child: TabBarView(
               controller: _tabController,
-              children: [
-                _buildPlanningTab(isDark, subtitleColor, conflicts),
-                _buildSubjectsTab(isDark, subtitleColor),
-                _buildCoursesTab(isDark, subtitleColor),
-                _buildRoomsTab(isDark, subtitleColor),
-              ],
+              children: _activeTabs.map((t) {
+                switch (t) {
+                  case _Module3Tab.planning:
+                    return _buildPlanningTab(isDark, subtitleColor, conflicts);
+                  case _Module3Tab.subjects:
+                    return _buildSubjectsTab(isDark, subtitleColor);
+                  case _Module3Tab.courses:
+                    return _buildCoursesTab(isDark, subtitleColor);
+                  case _Module3Tab.rooms:
+                    return _buildRoomsTab(isDark, subtitleColor);
+                }
+              }).toList(),
             ),
           ),
         );
@@ -397,14 +465,24 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
         : DateTime(_focusedDate.year, _focusedDate.month, _focusedDate.day);
     final endRange = _isWeeklyView ? weekEnd : startRange;
 
+    final bool isRestrictedRole =
+        _session.isStudentOnly || _session.isTeacherOnly;
+
     final filteredSessions = _repo.filterSessions(
       startDate: startRange,
       endDate: endRange,
-      studentId:
-          _scope == PlanningScope.student ? _selectedStudentId : null,
-      classe: _scope == PlanningScope.classe ? _selectedClasse : null,
-      enseignant: _scope == PlanningScope.teacher ? _selectedTeacher : null,
-      salleId: _scope == PlanningScope.room ? _selectedRoomId : null,
+      studentId: _session.isStudentOnly
+          ? _session.studentId
+          : (_scope == PlanningScope.student ? _selectedStudentId : null),
+      classe: _session.isStudentOnly
+          ? null
+          : (_scope == PlanningScope.classe ? _selectedClasse : null),
+      enseignant: _session.isTeacherOnly
+          ? _session.teacherName
+          : (_scope == PlanningScope.teacher ? _selectedTeacher : null),
+      salleId: isRestrictedRole
+          ? null
+          : (_scope == PlanningScope.room ? _selectedRoomId : null),
       typeFilter: _selectedSessionType,
     );
 
@@ -421,12 +499,61 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
     }
     final sortedDays = grouped.keys.toList()..sort();
 
+    final periodHours = filteredSessions.fold<double>(
+        0.0, (acc, s) => acc + s.durationHours);
+
     return CustomScrollView(
       slivers: [
+        // Bandeau profil actif (CDC 1.2)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: _session.role.color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+                border:
+                    Border.all(color: _session.role.color.withOpacity(0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(_session.role.icon,
+                      size: 18, color: _session.role.color),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${_session.roleLabel} • ${_session.activeDisplayName}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _session.role.color,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isRestrictedRole)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.download_rounded, size: 16),
+                      label: const Text('PDF/CSV',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
+                      onPressed: () => _openExportSheet(),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
         // KPIs
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: Row(
               children: [
                 Expanded(
@@ -441,24 +568,26 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                 const SizedBox(width: 10),
                 Expanded(
                   child: StatCard(
-                    title: 'Heures/Sem',
-                    value: '${_repo.totalWeeklyHours.toStringAsFixed(0)}h',
+                    title: _isWeeklyView ? 'Heures/Sem' : 'Heures/Jour',
+                    value: '${periodHours.toStringAsFixed(0)}h',
                     icon: Icons.schedule_rounded,
                     color: AppTheme.statusActive,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: StatCard(
-                    title: 'Conflits',
-                    value: '${conflicts.length}',
-                    icon: Icons.warning_amber_rounded,
-                    color: conflicts.isEmpty
-                        ? AppTheme.statusGraduated
-                        : AppTheme.statusError,
-                    onTap: () => _openConflictsModal(conflicts),
+                if (_session.canViewConflictsAndGenerate) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: StatCard(
+                      title: 'Conflits',
+                      value: '${conflicts.length}',
+                      icon: Icons.warning_amber_rounded,
+                      color: conflicts.isEmpty
+                          ? AppTheme.statusGraduated
+                          : AppTheme.statusError,
+                      onTap: () => _openConflictsModal(conflicts),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -557,65 +686,67 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
           ),
         ),
 
-        // Consultation par : Tous / Étudiant / Classe / Enseignant / Salle
-        SliverToBoxAdapter(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                _scopeChip('Tout', PlanningScope.all, Icons.apps_rounded),
-                const SizedBox(width: 8),
-                _scopeChip(
-                    'Par Étudiant', PlanningScope.student, Icons.person_search),
-                const SizedBox(width: 8),
-                _scopeChip(
-                    'Par Classe', PlanningScope.classe, Icons.class_outlined),
-                const SizedBox(width: 8),
-                _scopeChip('Par Enseignant', PlanningScope.teacher,
-                    Icons.badge_outlined),
-                const SizedBox(width: 8),
-                _scopeChip('Par Salle', PlanningScope.room,
-                    Icons.meeting_room_outlined),
-              ],
-            ),
-          ),
-        ),
-
-        // Dropdown cible selon le scope choisi
-        if (_scope != PlanningScope.all)
+        // Consultation par : Tous / Étudiant / Classe / Enseignant / Salle (réservé Admin & Resp. Pédagogique)
+        if (!isRestrictedRole) ...[
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-              child: Column(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
                 children: [
-                  _buildScopeTargetDropdown(
-                      students, classes, teachers, rooms),
-                  if (_scope == PlanningScope.teacher ||
-                      _scope == PlanningScope.classe) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.download_rounded, size: 18),
-                        label: Text(
-                          _scope == PlanningScope.teacher
-                              ? 'Télécharger l\'emploi de cet enseignant (PDF / CSV)'
-                              : 'Télécharger l\'emploi de cette classe (PDF / CSV)',
-                        ),
-                        onPressed: () => _openExportSheet(
-                          forceTeacher: _scope == PlanningScope.teacher,
-                          target: _scope == PlanningScope.teacher
-                              ? _selectedTeacher
-                              : _selectedClasse,
-                        ),
-                      ),
-                    ),
-                  ],
+                  _scopeChip('Tout', PlanningScope.all, Icons.apps_rounded),
+                  const SizedBox(width: 8),
+                  _scopeChip('Par Étudiant', PlanningScope.student,
+                      Icons.person_search),
+                  const SizedBox(width: 8),
+                  _scopeChip(
+                      'Par Classe', PlanningScope.classe, Icons.class_outlined),
+                  const SizedBox(width: 8),
+                  _scopeChip('Par Enseignant', PlanningScope.teacher,
+                      Icons.badge_outlined),
+                  const SizedBox(width: 8),
+                  _scopeChip('Par Salle', PlanningScope.room,
+                      Icons.meeting_room_outlined),
                 ],
               ),
             ),
           ),
+
+          // Dropdown cible selon le scope choisi
+          if (_scope != PlanningScope.all)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: Column(
+                  children: [
+                    _buildScopeTargetDropdown(
+                        students, classes, teachers, rooms),
+                    if (_scope == PlanningScope.teacher ||
+                        _scope == PlanningScope.classe) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.download_rounded, size: 18),
+                          label: Text(
+                            _scope == PlanningScope.teacher
+                                ? 'Télécharger l\'emploi de cet enseignant (PDF / CSV)'
+                                : 'Télécharger l\'emploi de cette classe (PDF / CSV)',
+                          ),
+                          onPressed: () => _openExportSheet(
+                            forceTeacher: _scope == PlanningScope.teacher,
+                            target: _scope == PlanningScope.teacher
+                                ? _selectedTeacher
+                                : _selectedClasse,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
 
         // Filtre par type de séance (CM / TD / TP / Examen)
         SliverToBoxAdapter(
@@ -1157,29 +1288,31 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 20),
-                                    tooltip: 'Modifier',
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => SubjectFormScreen(
-                                              subjectToEdit: sub),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 20, color: AppTheme.statusError),
-                                    tooltip: 'Supprimer',
-                                    onPressed: () => _confirmDelete(
-                                      'Supprimer la matière ${sub.code} ?',
-                                      () => _repo.deleteSubject(sub.id),
+                                  if (_session.canManageSubjectsAndRooms) ...[
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 20),
+                                      tooltip: 'Modifier',
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => SubjectFormScreen(
+                                                subjectToEdit: sub),
+                                          ),
+                                        );
+                                      },
                                     ),
-                                  ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 20, color: AppTheme.statusError),
+                                      tooltip: 'Supprimer',
+                                      onPressed: () => _confirmDelete(
+                                        'Supprimer la matière ${sub.code} ?',
+                                        () => _repo.deleteSubject(sub.id),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                               const SizedBox(height: 6),
@@ -1262,10 +1395,17 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
   // ONGLET 3 : COURS (Associer matière <-> classe <-> groupe <-> enseignant)
   // ===========================================================================
   Widget _buildCoursesTab(bool isDark, Color subtitleColor) {
-    final filtered = _repo.filterCourses(
+    final baseFiltered = _repo.filterCourses(
       query: _courseSearchCtrl.text,
       classe: _courseClasseFilter,
     );
+    final filtered = _session.isTeacherOnly
+        ? baseFiltered
+            .where((c) =>
+                c.enseignantNom.trim().toLowerCase() ==
+                _session.teacherName.trim().toLowerCase())
+            .toList()
+        : baseFiltered;
 
     return CustomScrollView(
       slivers: [
@@ -1429,47 +1569,49 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                                   ),
                                 ],
                               ),
-                              const Divider(height: 16),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton.icon(
-                                    icon: const Icon(Icons.add_alarm_rounded,
-                                        size: 17),
-                                    label: const Text('Planifier'),
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => SessionFormScreen(
-                                              prefillCourse: crs),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 20),
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => CourseFormScreen(
-                                              courseToEdit: crs),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 20, color: AppTheme.statusError),
-                                    onPressed: () => _confirmDelete(
-                                      'Supprimer le cours ${crs.matiereCode} (${crs.classe}) ?',
-                                      () => _repo.deleteCourse(crs.id),
+                              if (_session.canManageCoursesAndSchedule) ...[
+                                const Divider(height: 16),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    TextButton.icon(
+                                      icon: const Icon(Icons.add_alarm_rounded,
+                                          size: 17),
+                                      label: const Text('Planifier'),
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => SessionFormScreen(
+                                                prefillCourse: crs),
+                                          ),
+                                        );
+                                      },
                                     ),
-                                  ),
-                                ],
-                              ),
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 20),
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => CourseFormScreen(
+                                                courseToEdit: crs),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 20, color: AppTheme.statusError),
+                                      onPressed: () => _confirmDelete(
+                                        'Supprimer le cours ${crs.matiereCode} (${crs.classe}) ?',
+                                        () => _repo.deleteCourse(crs.id),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -1676,46 +1818,53 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                                       subtitleColor)),
                                 ],
                               ),
-                              const Divider(height: 16),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton.icon(
-                                    icon: const Icon(
-                                        Icons.calendar_view_week_outlined,
-                                        size: 17),
-                                    label: const Text('Voir planning'),
-                                    onPressed: () {
-                                      setState(() {
-                                        _scope = PlanningScope.room;
-                                        _selectedRoomId = room.id;
-                                        _tabController.animateTo(0);
-                                      });
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 20),
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              RoomFormScreen(roomToEdit: room),
+                              if (_session.canManageCoursesAndSchedule ||
+                                  _session.canManageSubjectsAndRooms) ...[
+                                const Divider(height: 16),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (_session.canManageCoursesAndSchedule)
+                                      TextButton.icon(
+                                        icon: const Icon(
+                                            Icons.calendar_view_week_outlined,
+                                            size: 17),
+                                        label: const Text('Voir planning'),
+                                        onPressed: () {
+                                          setState(() {
+                                            _scope = PlanningScope.room;
+                                            _selectedRoomId = room.id;
+                                            _tabController.animateTo(0);
+                                          });
+                                        },
+                                      ),
+                                    if (_session.canManageSubjectsAndRooms) ...[
+                                      IconButton(
+                                        icon: const Icon(Icons.edit_outlined,
+                                            size: 20),
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => RoomFormScreen(
+                                                  roomToEdit: room),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline,
+                                            size: 20,
+                                            color: AppTheme.statusError),
+                                        onPressed: () => _confirmDelete(
+                                          'Supprimer la salle ${room.nom} ?',
+                                          () => _repo.deleteRoom(room.id),
                                         ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 20, color: AppTheme.statusError),
-                                    onPressed: () => _confirmDelete(
-                                      'Supprimer la salle ${room.nom} ?',
-                                      () => _repo.deleteRoom(room.id),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),

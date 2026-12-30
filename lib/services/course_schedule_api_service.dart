@@ -329,7 +329,9 @@ class CourseScheduleApiService {
     final path = isTeacher ? 'export/teacher' : 'export/class';
     final uri = Uri.parse('${ApiConfig.timetableEndpoint}/$path')
         .replace(queryParameters: params);
-    final res = await http.get(uri).timeout(const Duration(seconds: 10));
+    final res = await http
+        .get(uri, headers: ApiConfig.headers)
+        .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return res.bodyBytes;
     }
