@@ -118,14 +118,18 @@ class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
               const SizedBox(height: 20),
 
               // 2. Radar des conflits détectés
-              Row(
+              const Row(
                 children: [
-                  const Icon(Icons.radar_rounded,
+                  Icon(Icons.radar_rounded,
                       size: 20, color: AppTheme.statusError),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Conflits détectés automatiquement',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Conflits détectés automatiquement',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -469,7 +473,7 @@ class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Flexible(
+                        Expanded(
                           child: Text(
                             conflict.type.label,
                             style: TextStyle(
@@ -480,6 +484,7 @@ class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 6),
                         ConflictSeverityBadge(severity: conflict.severity),
                       ],
                     ),

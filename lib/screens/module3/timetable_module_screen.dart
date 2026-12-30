@@ -179,34 +179,31 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        conflicts.isEmpty
-                            ? Icons.verified_rounded
-                            : Icons.warning_amber_rounded,
-                        color: conflicts.isEmpty
-                            ? AppTheme.statusActive
-                            : AppTheme.statusError,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        conflicts.isEmpty
-                            ? 'Aucun conflit détecté'
-                            : '${conflicts.length} conflit(s) détecté(s)',
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                  Icon(
+                    conflicts.isEmpty
+                        ? Icons.verified_rounded
+                        : Icons.warning_amber_rounded,
+                    color: conflicts.isEmpty
+                        ? AppTheme.statusActive
+                        : AppTheme.statusError,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      conflicts.isEmpty
+                          ? 'Aucun conflit détecté'
+                          : '${conflicts.length} conflit(s) détecté(s)',
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),

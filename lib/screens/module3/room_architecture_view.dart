@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../models/course_schedule_models.dart';
 import '../../services/course_schedule_repository.dart';
@@ -477,7 +478,7 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
     final outerRooms = rooms.where((r) => !_isNearAdmin(r)).toList();
 
     final blueprintBg =
-        isDark ? const Color(0xFF0B162C) : const Color(0xFFF0F7FF);
+        isDark ? const Color(0xFF0B162C) : const Color(0xFFF8FBFF);
     final gridColor = isDark
         ? AppTheme.secondaryCyan.withOpacity(0.08)
         : AppTheme.primaryBlue.withOpacity(0.07);
@@ -485,236 +486,314 @@ class _RoomArchitectureViewState extends State<RoomArchitectureView> {
         ? AppTheme.secondaryCyan.withOpacity(0.35)
         : AppTheme.primaryBlue.withOpacity(0.28);
 
-    final int midCentral = (centralRooms.length / 2).ceil();
-    final centralNorth = centralRooms.sublist(0, midCentral);
-    final centralSouth = centralRooms.sublist(midCentral);
-
-    final byOuterBuilding = <String, List<RoomModel>>{};
-    for (final r in outerRooms) {
-      byOuterBuilding.putIfAbsent(r.batiment, () => []).add(r);
-    }
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
-      child: Container(
-        decoration: BoxDecoration(
-          color: blueprintBg,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: blueprintBorder, width: 1.6),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(21),
-          child: CustomPaint(
-            painter: _BlueprintGridPainter(gridColor: gridColor),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+      child: Column(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: blueprintBg,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: blueprintBorder, width: 1.6),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(21),
+              child: CustomPaint(
+                painter: _BlueprintGridPainter(gridColor: gridColor),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryBlue,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'PLAN CAMPUS',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.1,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'PLAN ARCHITECTURAL • ADMINISTRATION AU CENTRE',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.5,
-                            letterSpacing: 0.5,
-                            color: isDark ? Colors.white : AppTheme.primaryBlue,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '$_activeStart - $_activeEnd',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: subtitleColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Anneau Central : Salles les plus proches de l'Administration
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryBlue.withOpacity(isDark ? 0.16 : 0.05),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: AppTheme.secondaryCyan.withOpacity(0.45),
-                        width: 1.4,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.near_me_rounded,
-                                size: 15, color: AppTheme.secondaryCyan),
-                            const SizedBox(width: 6),
-                            Text(
-                              'ZONE CENTRALE — PROCHE ADMINISTRATION (${centralRooms.length} salle(s))',
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0F172A),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'PLAN STADE',
                               style: TextStyle(
-                                fontSize: 10.5,
+                                color: Colors.white,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
+                                letterSpacing: 1.1,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'PLAN ARCHITECTURAL • ADMINISTRATION AU CENTRE',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                                letterSpacing: 0.4,
                                 color: isDark
-                                    ? AppTheme.secondaryCyan
-                                    : AppTheme.primaryBlue,
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
-                          ],
-                        ),
-                        if (centralNorth.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          _buildWingRow(centralNorth, isDark, subtitleColor),
+                          ),
+                          Text(
+                            '$_activeStart - $_activeEnd',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: subtitleColor,
+                            ),
+                          ),
                         ],
-
-                        // Noyau Central : Administration
-                        Container(
-                          margin: const EdgeInsets.symmetric(vertical: 12),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 14),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [
-                                Color(0xFF0F172A),
-                                AppTheme.primaryBlue,
-                                AppTheme.secondaryCyan,
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(40),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.primaryBlue.withOpacity(0.28),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.account_balance_rounded,
-                                  color: Colors.white, size: 22),
-                              SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  'ADMINISTRATION & DIRECTION CENTRALE',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12,
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        if (centralSouth.isNotEmpty)
-                          _buildWingRow(centralSouth, isDark, subtitleColor),
-                      ],
-                    ),
-                  ),
-
-                  // Anneau Périphérique : Ailes & Blocs Techniques
-                  if (byOuterBuilding.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Center(
-                      child: Text(
-                        'AILES PÉRIPHÉRIQUES & BLOCS SPÉCIALISÉS',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.0,
-                          color: subtitleColor,
-                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...byOuterBuilding.entries.map((entry) {
-                      final bRooms = entry.value;
-                      final freeInBuilding = bRooms
-                          .where((r) =>
-                              r.disponible &&
-                              _repo.getRoomOccupationAt(r.id, _selectedDate,
-                                      _activeStart, _activeEnd) ==
-                                  null)
-                          .length;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.03)
-                              : Colors.white.withOpacity(0.65),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: blueprintBorder),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                      const SizedBox(height: 12),
+
+                      // Plan interactif style stade / hémicycle avec arcs & pastilles cliquables
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final double w = constraints.maxWidth;
+                          final double h = 420;
+                          final Offset center = Offset(w / 2, h * 0.64);
+                          final double outerRadius = math.min(w * 0.44, h * 0.56);
+
+                          return SizedBox(
+                            width: w,
+                            height: h,
+                            child: Stack(
+                              clipBehavior: Clip.none,
                               children: [
-                                const Icon(Icons.domain_rounded,
-                                    size: 15, color: AppTheme.accentIndigo),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    entry.key.toUpperCase(),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12,
-                                      color: isDark
-                                          ? Colors.white
-                                          : AppTheme.primaryBlue,
+                                // Dessin des arcs noirs du stade & balcons
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: _StadiumArcPainter(
+                                      isDark: isDark,
+                                      center: center,
+                                      outerRadius: outerRadius,
                                     ),
                                   ),
                                 ),
-                                Text(
-                                  '$freeInBuilding/${bRooms.length} libre(s)',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: subtitleColor),
+
+                                // Pastilles circulaires des ailes périphériques sur l'arc supérieur
+                                ...List.generate(outerRooms.length, (i) {
+                                  final room = outerRooms[i];
+                                  final t = outerRooms.length == 1
+                                      ? 0.5
+                                      : i / (outerRooms.length - 1);
+                                  // Arc de -155° à -25° (en haut en hémicycle)
+                                  final angle =
+                                      (-155 + t * 130) * math.pi / 180.0;
+                                  final rArc = outerRadius * 0.84;
+                                  final dx = center.dx + rArc * math.cos(angle);
+                                  final dy = center.dy + rArc * math.sin(angle);
+                                  return Positioned(
+                                    left: dx - 28,
+                                    top: dy - 26,
+                                    child: _buildStadiumRoomPod(
+                                      room,
+                                      isDark,
+                                      subtitleColor,
+                                    ),
+                                  );
+                                }),
+
+                                // Zone Centrale (Proche Administration) : pastilles au parterre central
+                                Positioned(
+                                  left: w * 0.16,
+                                  right: w * 0.16,
+                                  top: center.dy - outerRadius * 0.46,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF111C33)
+                                              .withOpacity(0.92)
+                                          : Colors.white.withOpacity(0.94),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? AppTheme.secondaryCyan
+                                            : const Color(0xFF0F172A),
+                                        width: 1.8,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0F172A),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                          ),
+                                          child: const Text(
+                                            'ZONE CENTRALE — PROCHE ADMINISTRATION',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.7,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Wrap(
+                                          alignment: WrapAlignment.center,
+                                          spacing: 14,
+                                          runSpacing: 10,
+                                          children: centralRooms
+                                              .map((room) =>
+                                                  _buildStadiumRoomPod(
+                                                    room,
+                                                    isDark,
+                                                    subtitleColor,
+                                                  ))
+                                              .toList(),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+
+                                // Noyau central Administration (en bas au centre, accès vert comme sur un plan de stade)
+                                Positioned(
+                                  left: w * 0.22,
+                                  right: w * 0.22,
+                                  bottom: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF0F172A),
+                                          AppTheme.primaryBlue,
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(28),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AppTheme.primaryBlue
+                                              .withOpacity(0.28),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.exit_to_app_rounded,
+                                            color: AppTheme.statusActive,
+                                            size: 18),
+                                        SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            'ADMINISTRATION & DIRECTION CENTRALE',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.7,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 10),
-                            _buildWingRow(bRooms, isDark, subtitleColor),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
-                ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          // Détail rapide cliquable des salles affichées sur le plan
+          _buildWingRow(rooms, isDark, subtitleColor),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStadiumRoomPod(
+      RoomModel room, bool isDark, Color subtitleColor) {
+    final occ = _repo.getRoomOccupationAt(
+        room.id, _selectedDate, _activeStart, _activeEnd);
+    final Color podColor = !room.disponible
+        ? AppTheme.statusSuspended
+        : (occ == null ? AppTheme.statusActive : AppTheme.statusError);
+    final String statusText = !room.disponible
+        ? 'Maintenance'
+        : (occ == null ? 'Libre' : 'Occupée (${occ.classe})');
+
+    return Tooltip(
+      message: '${room.nom} • ${room.capacite} pl. • $statusText',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => _openRoomInspectorSheet(room),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: podColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: podColor.withOpacity(0.35),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Text(
+                  room.code.length > 5 ? room.code.substring(0, 5) : room.code,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.black.withOpacity(0.55)
+                    : Colors.white.withOpacity(0.9),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                room.code,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1033,4 +1112,68 @@ class _BlueprintGridPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _BlueprintGridPainter oldDelegate) =>
       oldDelegate.gridColor != gridColor;
+}
+
+class _StadiumArcPainter extends CustomPainter {
+  final bool isDark;
+  final Offset center;
+  final double outerRadius;
+
+  _StadiumArcPainter({
+    required this.isDark,
+    required this.center,
+    required this.outerRadius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outerWallPaint = Paint()
+      ..color = isDark ? AppTheme.secondaryCyan : const Color(0xFF0F172A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6.0
+      ..strokeCap = StrokeCap.round;
+
+    final innerWallPaint = Paint()
+      ..color = (isDark ? AppTheme.secondaryCyan : const Color(0xFF0F172A))
+          .withOpacity(0.25)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+
+    final bandFillPaint = Paint()
+      ..color = (isDark ? AppTheme.primaryBlue : const Color(0xFFCBD5E1))
+          .withOpacity(0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 54.0;
+
+    const startAngle = -165 * math.pi / 180.0;
+    const sweepAngle = 150 * math.pi / 180.0;
+
+    final outerRect = Rect.fromCircle(center: center, radius: outerRadius);
+    final bandRect = Rect.fromCircle(center: center, radius: outerRadius * 0.84);
+    final innerRect = Rect.fromCircle(center: center, radius: outerRadius * 0.68);
+
+    canvas.drawArc(bandRect, startAngle, sweepAngle, false, bandFillPaint);
+    canvas.drawArc(outerRect, startAngle, sweepAngle, false, outerWallPaint);
+    canvas.drawArc(innerRect, startAngle, sweepAngle, false, innerWallPaint);
+
+    // Ailes latérales gauche & droite
+    final wingPaint = Paint()
+      ..color = isDark ? AppTheme.secondaryCyan : const Color(0xFF0F172A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4.0
+      ..strokeCap = StrokeCap.round;
+
+    final leftWingRect =
+        Rect.fromCircle(center: center, radius: outerRadius * 0.72);
+    canvas.drawArc(leftWingRect, 145 * math.pi / 180.0, 32 * math.pi / 180.0,
+        false, wingPaint);
+    canvas.drawArc(leftWingRect, 3 * math.pi / 180.0, 32 * math.pi / 180.0,
+        false, wingPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _StadiumArcPainter oldDelegate) =>
+      oldDelegate.isDark != isDark ||
+      oldDelegate.center != center ||
+      oldDelegate.outerRadius != outerRadius;
 }
