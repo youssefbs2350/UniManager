@@ -19,6 +19,8 @@ class TeacherAnalyticsScreen extends StatefulWidget {
 class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
   final TeacherRepository _repo = TeacherRepository();
   TeacherConflictType? _selectedTypeFilter;
+  bool _isResolving = false;
+  List<String> _resolutionLog = [];
 
   @override
   Widget build(BuildContext context) {
@@ -118,21 +120,118 @@ class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
               const SizedBox(height: 20),
 
               // 2. Radar des conflits détectés
-              const Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(Icons.radar_rounded,
-                      size: 20, color: AppTheme.statusError),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Conflits détectés automatiquement',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.radar_rounded,
+                          size: 20, color: AppTheme.statusError),
+                      SizedBox(width: 8),
+                      Text(
+                        'Conflits détectés automatiquement',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                    ],
                   ),
+                  if (allConflicts.isNotEmpty)
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.statusActive,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                      ),
+                      onPressed: _isResolving
+                          ? null
+                          : () async {
+                              setState(() => _isResolving = true);
+                              try {
+                                final res = await _repo.autoResolveConflicts();
+                                final details =
+                                    List<String>.from(res['details'] ?? []);
+                                if (!mounted) return;
+                                setState(() {
+                                  _isResolving = false;
+                                  _resolutionLog = details;
+                                });
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        '${res['resolvedCount']} conflit(s) résolu(s) automatiquement.'),
+                                    backgroundColor: AppTheme.statusActive,
+                                  ),
+                                );
+                              } catch (e) {
+                                if (mounted) {
+                                  setState(() => _isResolving = false);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Erreur : $e'),
+                                      backgroundColor: AppTheme.statusError,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                      icon: _isResolving
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.auto_fix_high_rounded, size: 17),
+                      label: Text(
+                        _isResolving
+                            ? 'Résolution...'
+                            : 'Résoudre automatiquement',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
                 ],
               ),
+              if (_resolutionLog.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.statusActive.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: AppTheme.statusActive.withValues(alpha: 0.35)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_resolutionLog.length} conflit(s) résolu(s) :',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: AppTheme.statusActive,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      ..._resolutionLog.map(
+                        (line) => Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text('• $line',
+                              style: const TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,

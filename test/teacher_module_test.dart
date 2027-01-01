@@ -159,4 +159,10 @@ void main() {
     // Nettoyage
     await repo.deleteTeacher('tch_test_ok');
   });
+
+  test('TeacherRepository autoResolveConflicts clears radar conflicts', () async {
+    final repo = TeacherRepository();
+    await repo.autoResolveConflicts();
+    expect(repo.detectAllConflicts(), isEmpty);
+  });
 }

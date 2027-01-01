@@ -320,7 +320,7 @@ class _DragDropScheduleSheetState extends State<DragDropScheduleSheet> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '2. Grille Preview $_selectedClasse (${weekSessions.length} séance(s))',
+                  '2. Grille Preview $_selectedClasse • Du ${days.first.day.toString().padLeft(2, '0')}/${days.first.month.toString().padLeft(2, '0')} au ${days.last.day.toString().padLeft(2, '0')}/${days.last.month.toString().padLeft(2, '0')} (${weekSessions.length} séance(s))',
                   style: const TextStyle(
                       fontWeight: FontWeight.w800, fontSize: 14),
                 ),

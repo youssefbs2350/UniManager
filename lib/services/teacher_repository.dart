@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/teacher_model.dart';
 import 'api_config.dart';
+import 'course_schedule_repository.dart';
 import 'student_api_service.dart';
 import 'teacher_api_service.dart';
 
@@ -659,6 +660,263 @@ class TeacherRepository extends ChangeNotifier {
       }
     }
     return null;
+  }
+
+  /// Résout automatiquement les conflits détectés par le Radar (salles, chevauchements, indisponibilités)
+  Future<Map<String, dynamic>> autoResolveConflicts() async {
+    int resolvedCount = 0;
+    final details = <String>[];
+    final scheduleRepo = CourseScheduleRepository();
+    final roomPool = <String>{
+      ...scheduleRepo.rooms
+          .where((r) => !r.archived && r.disponible)
+          .map((r) => r.nom),
+      'Amphi A',
+      'Amphi B',
+      'Salle A101',
+      'Salle A102',
+      'Salle B12',
+      'Labo GL-1',
+      'Labo IA-2',
+    }.toList();
+
+    for (int pass = 0; pass < 25; pass++) {
+      final conflicts = detectAllConflicts();
+      if (conflicts.isEmpty) break;
+
+      bool changed = false;
+
+      for (final conflict in conflicts) {
+        if (conflict.type == TeacherConflictType.conflitSalle) {
+          final secondaryName = conflict.secondaryTeacherName;
+          final targetTeacher = activeDirectoryTeachers
+              .where((t) =>
+                  (secondaryName != null && t.nomComplet == secondaryName) ||
+                  t.id == conflict.teacherId)
+              .firstOrNull;
+          if (targetTeacher == null) continue;
+
+          final targetAssign = targetTeacher.assignments
+              .where((a) =>
+                  a.day == conflict.day &&
+                  a.timeSlot == conflict.timeSlot &&
+                  a.room.trim().toLowerCase() ==
+                      (conflict.room ?? '').trim().toLowerCase())
+              .firstOrNull;
+          if (targetAssign == null) continue;
+
+          final freeRoom = roomPool
+              .where((r) =>
+                  r.toLowerCase() != targetAssign.room.toLowerCase() &&
+                  findRoomConflict(
+                        day: targetAssign.day,
+                        timeSlot: targetAssign.timeSlot,
+                        room: r,
+                        excludeAssignmentId: targetAssign.id,
+                      ) ==
+                      null)
+              .firstOrNull;
+
+          if (freeRoom != null) {
+            final updatedAssign = TeacherCourseAssignment(
+              id: targetAssign.id,
+              subjectCode: targetAssign.subjectCode,
+              subjectName: targetAssign.subjectName,
+              sessionType: targetAssign.sessionType,
+              filiere: targetAssign.filiere,
+              className: targetAssign.className,
+              day: targetAssign.day,
+              timeSlot: targetAssign.timeSlot,
+              room: freeRoom,
+              weeklyHours: targetAssign.weeklyHours,
+              semester: targetAssign.semester,
+            );
+            final updatedList = targetTeacher.assignments
+                .map((a) => a.id == targetAssign.id ? updatedAssign : a)
+                .toList();
+            await updateTeacher(targetTeacher.copyWith(assignments: updatedList));
+            resolvedCount++;
+            details.add(
+                '${targetTeacher.nomComplet} (${targetAssign.subjectCode}) : salle ${targetAssign.room} → $freeRoom');
+            changed = true;
+            break;
+          }
+        }
+
+        if (conflict.type == TeacherConflictType.chevauchementHoraire ||
+            conflict.type == TeacherConflictType.indisponibilite ||
+            conflict.type == TeacherConflictType.surchargeHoraire) {
+          final teacher = activeDirectoryTeachers
+              .where((t) => t.id == conflict.teacherId)
+              .firstOrNull;
+          if (teacher == null) continue;
+
+          // Surcharge : transférer une séance vers un collègue disponible (même dept en priorité, sinon autre dept)
+          if (conflict.type == TeacherConflictType.surchargeHoraire &&
+              teacher.assignments.isNotEmpty) {
+            final lastAssign = teacher.assignments.last;
+            final candidates = activeDirectoryTeachers
+                .where((other) =>
+                    other.id != teacher.id &&
+                    other.statut == TeacherStatus.actif &&
+                    other.remainingCapacityHours >= lastAssign.weeklyHours)
+                .toList()
+              ..sort((a, b) {
+                final aSame = a.departement == teacher.departement ? 0 : 1;
+                final bSame = b.departement == teacher.departement ? 0 : 1;
+                if (aSame != bSame) return aSame.compareTo(bSame);
+                return b.remainingCapacityHours
+                    .compareTo(a.remainingCapacityHours);
+              });
+
+            Teacher? targetColleague;
+            TeacherCourseAssignment? transferredAssign;
+
+            for (final colleague in candidates) {
+              // 1) Essayer le même créneau
+              if (colleague.availabilityFor(
+                          lastAssign.day, lastAssign.timeSlot) !=
+                      AvailabilityState.indisponible &&
+                  colleague
+                      .assignmentsAt(lastAssign.day, lastAssign.timeSlot)
+                      .isEmpty) {
+                targetColleague = colleague;
+                transferredAssign = lastAssign;
+                break;
+              }
+              // 2) Sinon chercher un autre créneau libre pour le collègue
+              for (final d in ScheduleConstants.days) {
+                for (final slot in ScheduleConstants.timeSlots) {
+                  if (colleague.availabilityFor(d, slot) ==
+                      AvailabilityState.indisponible) {
+                    continue;
+                  }
+                  if (colleague.assignmentsAt(d, slot).isNotEmpty) continue;
+                  final freeRoom = roomPool
+                      .where((r) =>
+                          findRoomConflict(
+                            day: d,
+                            timeSlot: slot,
+                            room: r,
+                            excludeAssignmentId: lastAssign.id,
+                          ) ==
+                          null)
+                      .firstOrNull;
+                  if (freeRoom != null) {
+                    targetColleague = colleague;
+                    transferredAssign = TeacherCourseAssignment(
+                      id: lastAssign.id,
+                      subjectCode: lastAssign.subjectCode,
+                      subjectName: lastAssign.subjectName,
+                      sessionType: lastAssign.sessionType,
+                      filiere: lastAssign.filiere,
+                      className: lastAssign.className,
+                      day: d,
+                      timeSlot: slot,
+                      room: freeRoom,
+                      weeklyHours: lastAssign.weeklyHours,
+                      semester: lastAssign.semester,
+                    );
+                    break;
+                  }
+                }
+                if (targetColleague != null) break;
+              }
+              if (targetColleague != null) break;
+            }
+
+            if (targetColleague != null && transferredAssign != null) {
+              final reduced = List<TeacherCourseAssignment>.from(
+                  teacher.assignments)
+                ..removeWhere((a) => a.id == lastAssign.id);
+              final added = List<TeacherCourseAssignment>.from(
+                  targetColleague.assignments)
+                ..add(transferredAssign);
+              await updateTeacher(teacher.copyWith(assignments: reduced));
+              await updateTeacher(
+                  targetColleague.copyWith(assignments: added));
+              resolvedCount++;
+              details.add(
+                  '${lastAssign.subjectCode} (${lastAssign.className}) : transféré de ${teacher.nomComplet} → ${targetColleague.nomComplet} (${transferredAssign.day} ${transferredAssign.timeSlot})');
+              changed = true;
+              break;
+            }
+            continue;
+          }
+
+          final matching = teacher.assignments
+              .where((a) =>
+                  a.day == conflict.day && a.timeSlot == conflict.timeSlot)
+              .toList();
+          if (matching.isEmpty) continue;
+          final toMove = matching.last;
+
+          TeacherCourseAssignment? relocated;
+          for (final d in ScheduleConstants.days) {
+            for (final slot in ScheduleConstants.timeSlots) {
+              if (teacher.availabilityFor(d, slot) ==
+                  AvailabilityState.indisponible) {
+                continue;
+              }
+              if (teacher.assignmentsAt(d, slot).isNotEmpty) continue;
+              final freeRoom = roomPool
+                  .where((r) =>
+                      findRoomConflict(
+                        day: d,
+                        timeSlot: slot,
+                        room: r,
+                        excludeAssignmentId: toMove.id,
+                      ) ==
+                      null)
+                  .firstOrNull;
+              if (freeRoom != null) {
+                relocated = TeacherCourseAssignment(
+                  id: toMove.id,
+                  subjectCode: toMove.subjectCode,
+                  subjectName: toMove.subjectName,
+                  sessionType: toMove.sessionType,
+                  filiere: toMove.filiere,
+                  className: toMove.className,
+                  day: d,
+                  timeSlot: slot,
+                  room: freeRoom,
+                  weeklyHours: toMove.weeklyHours,
+                  semester: toMove.semester,
+                );
+                break;
+              }
+            }
+            if (relocated != null) break;
+          }
+
+          if (relocated != null) {
+            final updatedList = teacher.assignments
+                .map((a) => a.id == toMove.id ? relocated! : a)
+                .toList();
+            await updateTeacher(teacher.copyWith(assignments: updatedList));
+            resolvedCount++;
+            details.add(
+                '${teacher.nomComplet} (${toMove.subjectCode}) : déplacé vers ${relocated.day} ${relocated.timeSlot} (${relocated.room})');
+            changed = true;
+            break;
+          }
+        }
+      }
+
+      if (!changed) break;
+    }
+
+    // Synchroniser aussi le planning des séances
+    final scheduleRes = await scheduleRepo.autoResolveConflicts();
+    final scheduleResolved = (scheduleRes['resolvedCount'] as int?) ?? 0;
+    resolvedCount += scheduleResolved;
+    details.addAll(List<String>.from(scheduleRes['details'] ?? []));
+
+    return {
+      'resolvedCount': resolvedCount,
+      'remainingCount': detectAllConflicts().length,
+      'details': details,
+    };
   }
 
   List<DepartmentWorkloadStat> getDepartmentWorkloadStats() {
