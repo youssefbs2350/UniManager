@@ -182,7 +182,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Résultat annuel (Module 4)'),
+          title: const Text('Résultat annuel'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -837,7 +837,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
           title: 'État Civil & Identifiant Technique',
           icon: Icons.person_outline,
           children: [
-            _buildDetailRow('ID Technique (intermodules)', student.id),
+            _buildDetailRow('Identifiant interne', student.id),
             _buildDetailRow('Nom', student.nom),
             _buildDetailRow('Prénom', student.prenom),
             _buildDetailRow(
@@ -972,7 +972,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen>
                   children: item.grades.isEmpty
                       ? [
                           const Text(
-                            'Détail des matières disponible après publication Module 4.',
+                            'Détail des matières disponible après publication des résultats.',
                             style: TextStyle(
                                 fontSize: 12, color: Color(0xFF94A3B8)),
                           )

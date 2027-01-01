@@ -106,7 +106,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
               children: [
                 Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
                 SizedBox(width: 8),
-                Text('Module IA (Gemini)'),
+                Text('Assistant IA UniManager'),
               ],
             ),
             actions: [

@@ -214,7 +214,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'Résultat annuel publié & synchronisé avec le dossier de ${student.nomComplet} (Module 1).'),
+                'Résultat annuel publié & synchronisé avec le dossier de ${student.nomComplet}.'),
             backgroundColor: AppTheme.statusActive,
           ),
         );
@@ -420,7 +420,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
               child: DropdownButtonFormField<String>(
                 isExpanded: true,
                 initialValue: activeStudent?.id,
-                decoration: const InputDecoration(labelText: 'Étudiant (Module 1)'),
+                decoration: const InputDecoration(labelText: 'Étudiant'),
                 items: students
                     .map((s) => DropdownMenuItem(
                         value: s.id,
@@ -1183,7 +1183,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                       ? matiereNom
                       : null,
                   decoration:
-                      const InputDecoration(labelText: 'Matière (Module 3)'),
+                      const InputDecoration(labelText: 'Matière'),
                   items: subjects
                       .map((s) => DropdownMenuItem(
                           value: s.libelle,
@@ -1317,7 +1317,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
         SnackBar(
           content: Text(_session.isTeacherOnly
               ? 'Aucune séance planifiée pour ${_session.teacherName}.'
-              : 'Aucune séance disponible dans le Planning (Module 3).'),
+              : 'Aucune séance disponible dans le Planning.'),
         ),
       );
       return;
@@ -1371,7 +1371,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                   const SizedBox(height: 8),
                   if (classStudents.isEmpty)
                     const Text(
-                        'Aucun étudiant actif rattaché à cette classe dans Module 1.')
+                        'Aucun étudiant actif rattaché à cette classe.')
                   else
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 240),

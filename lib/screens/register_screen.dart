@@ -97,7 +97,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return AuthShell(
       title: 'Créer un compte',
       subtitle: 'Rejoignez UniManager avec vérification par email',
-      badgeText: 'INSCRIPTION • MODULE 5',
+      badgeText: 'CRÉATION DE COMPTE',
       showBackButton: true,
       maxWidth: 480,
       child: Form(

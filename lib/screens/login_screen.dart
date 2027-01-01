@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return AuthShell(
       title: 'Connexion au portail',
       subtitle: 'Accédez à votre espace universitaire sécurisé',
-      badgeText: 'AUTHENTIFICATION JWT • MODULE 5',
+      badgeText: 'PORTAIL UNIVERSITAIRE',
       maxWidth: 440,
       child: Form(
         key: _formKey,
