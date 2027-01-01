@@ -79,6 +79,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
         final resolved = items.where((item) => item.status == ReclamationStatus.RESOLUE).length;
         return Scaffold(
           appBar: AppBar(
+            automaticallyImplyLeading: false,
             title: const Text('Gestion des Réclamations'),
             bottom: TabBar(
               controller: _tabs,
@@ -125,14 +126,21 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
             icon: const Icon(Icons.add),
             label: const Text('Nouvelle réclamation'),
           ),
-          body: TabBarView(
-            controller: _tabs,
-            children: _session.isStudentOnly
-                ? [_buildList(items)]
-                : [
-                    _buildList(items),
-                    _buildStaffDashboard(items, pending, inProgress, resolved),
-                  ],
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1380),
+              child: TabBarView(
+                controller: _tabs,
+                children: _session.isStudentOnly
+                    ? [_buildList(items)]
+                    : [
+                        _buildList(items),
+                        _buildStaffDashboard(
+                            items, pending, inProgress, resolved),
+                      ],
+              ),
+            ),
           ),
         );
       },

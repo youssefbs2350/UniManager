@@ -451,18 +451,9 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
 
         return Scaffold(
           appBar: AppBar(
+            automaticallyImplyLeading: false,
             title: const Text('Cours & Emploi du temps'),
             actions: [
-              IconButton(
-                icon: Icon(
-                  _themeController.isDarkMode
-                      ? Icons.light_mode_rounded
-                      : Icons.dark_mode_rounded,
-                ),
-                tooltip:
-                    _themeController.isDarkMode ? 'Mode Jour' : 'Mode Nuit',
-                onPressed: () => _themeController.toggleTheme(),
-              ),
               if (_session.canViewConflictsAndGenerate)
                 IconButton(
                   tooltip: 'Détection des conflits',
@@ -553,20 +544,27 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
           floatingActionButton: _buildFab(),
           body: RefreshIndicator(
             onRefresh: _repo.syncAllWithBackend,
-            child: TabBarView(
-              controller: _tabController,
-              children: _activeTabs.map((t) {
-                switch (t) {
-                  case _Module3Tab.planning:
-                    return _buildPlanningTab(isDark, subtitleColor, conflicts);
-                  case _Module3Tab.subjects:
-                    return _buildSubjectsTab(isDark, subtitleColor);
-                  case _Module3Tab.courses:
-                    return _buildCoursesTab(isDark, subtitleColor);
-                  case _Module3Tab.rooms:
-                    return _buildRoomsTab(isDark, subtitleColor);
-                }
-              }).toList(),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1380),
+                child: TabBarView(
+                  controller: _tabController,
+                  children: _activeTabs.map((t) {
+                    switch (t) {
+                      case _Module3Tab.planning:
+                        return _buildPlanningTab(
+                            isDark, subtitleColor, conflicts);
+                      case _Module3Tab.subjects:
+                        return _buildSubjectsTab(isDark, subtitleColor);
+                      case _Module3Tab.courses:
+                        return _buildCoursesTab(isDark, subtitleColor);
+                      case _Module3Tab.rooms:
+                        return _buildRoomsTab(isDark, subtitleColor);
+                    }
+                  }).toList(),
+                ),
+              ),
             ),
           ),
         );

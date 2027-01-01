@@ -477,12 +477,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     required String roleLabel,
   }) {
     final user = _authRepo.currentUser;
-    final sidebarBg = isDark ? AppTheme.surfaceDark : Colors.white;
-    final borderCol = isDark ? AppTheme.cardBorderDark : AppTheme.cardBorder;
+    const sidebarBg = Color(0xFF0F172A);
+    const borderCol = Color(0xFF1E293B);
 
     return Container(
-      width: 260,
-      decoration: BoxDecoration(
+      width: 266,
+      decoration: const BoxDecoration(
         color: sidebarBg,
         border: Border(right: BorderSide(color: borderCol)),
       ),
@@ -497,6 +497,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
               ),
+              border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,24 +505,61 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 const UniManagerLogo(
                   size: 38,
                   isDarkBackground: true,
-                  subtitle: 'GESTION UNIVERSITAIRE',
+                  subtitle: 'PORTAIL ACADÉMIQUE',
                 ),
                 if (user != null) ...[
                   const SizedBox(height: 14),
-                  Text(
-                    user.fullName,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.1)),
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    roleLabel,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.72),
-                      fontSize: 11.5,
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 15,
+                          backgroundColor:
+                              AppTheme.secondaryCyan.withValues(alpha: 0.22),
+                          child: Text(
+                            user.initials,
+                            style: const TextStyle(
+                              color: AppTheme.secondaryCyan,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.fullName,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                roleLabel,
+                                style: const TextStyle(
+                                  color: Color(0xFF93C5FD),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -538,41 +576,59 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     'ESPACES',
                     style: TextStyle(
                       fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF94A3B8),
-                      letterSpacing: 1.1,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF64748B),
+                      letterSpacing: 1.2,
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 ...List.generate(_sections.length, (i) {
                   if (!_isSectionVisible(i)) return const SizedBox.shrink();
                   final s = _sections[i];
                   final isSelected = effectiveIndex == i;
-                  final activeColor =
-                      isDark ? AppTheme.secondaryCyan : AppTheme.primaryBlue;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Material(
                       color: isSelected
-                          ? activeColor.withValues(alpha: 0.1)
+                          ? AppTheme.secondaryCyan.withValues(alpha: 0.16)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
+                        hoverColor: Colors.white.withValues(alpha: 0.05),
                         onTap: () => setState(() => _currentIndex = i),
-                        child: Padding(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppTheme.secondaryCyan.withValues(alpha: 0.4)
+                                  : Colors.transparent,
+                            ),
+                          ),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                           child: Row(
                             children: [
+                              Container(
+                                width: 3,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppTheme.secondaryCyan
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               Icon(
                                 isSelected ? s['activeIcon'] : s['icon'],
                                 size: 20,
                                 color: isSelected
-                                    ? activeColor
-                                    : const Color(0xFF64748B),
+                                    ? AppTheme.secondaryCyan
+                                    : const Color(0xFF94A3B8),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -586,14 +642,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                         fontWeight: isSelected
                                             ? FontWeight.w700
                                             : FontWeight.w500,
-                                        color: isSelected ? activeColor : null,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : const Color(0xFFCBD5E1),
                                       ),
                                     ),
                                     Text(
                                       s['subtitle'],
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
-                                        color: Color(0xFF94A3B8),
+                                        color: isSelected
+                                            ? const Color(0xFF93C5FD)
+                                            : const Color(0xFF64748B),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -610,7 +670,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ],
             ),
           ),
-          const Divider(height: 1),
+          const Divider(height: 1, color: borderCol),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Column(
@@ -624,10 +684,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         ? Icons.dark_mode_rounded
                         : Icons.light_mode_rounded,
                     size: 19,
+                    color: const Color(0xFF94A3B8),
                   ),
                   title: const Text('Mode Nuit',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   trailing: Switch(
                     value: _themeController.isDarkMode,
                     onChanged: (_) => _themeController.toggleTheme(),
@@ -639,9 +702,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                   leading: const Icon(Icons.info_outline,
-                      size: 19, color: Color(0xFF64748B)),
+                      size: 19, color: Color(0xFF94A3B8)),
                   title: const Text('À propos d\'UniManager',
-                      style: TextStyle(fontSize: 13)),
+                      style:
+                          TextStyle(fontSize: 13, color: Color(0xFFCBD5E1))),
                   onTap: _showAboutModal,
                 ),
               ],

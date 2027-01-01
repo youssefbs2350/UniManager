@@ -616,20 +616,8 @@ class _AdminAuthScreenState extends State<AdminAuthScreen>
         final user = _authRepo.currentUser;
         return Scaffold(
           appBar: AppBar(
-            leading: Builder(
-              builder: (ctx) => IconButton(
-                icon: const Icon(Icons.menu),
-                onPressed: () => Scaffold.of(ctx).openDrawer(),
-              ),
-            ),
+            automaticallyImplyLeading: false,
             title: const Text('Admin & Authentification'),
-            actions: [
-              IconButton(
-                tooltip: 'Déconnexion',
-                icon: const Icon(Icons.logout_rounded),
-                onPressed: _logout,
-              ),
-            ],
             bottom: TabBar(
               controller: _tabController,
               isScrollable: true,
@@ -652,14 +640,20 @@ class _AdminAuthScreenState extends State<AdminAuthScreen>
                     label: const Text('Se connecter'),
                   ),
                 )
-              : TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildProfileTab(user),
-                    _buildAccountsTab(),
-                    _buildFilieresAndKpisTab(),
-                    _buildAuditTab(),
-                  ],
+              : Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1380),
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildProfileTab(user),
+                        _buildAccountsTab(),
+                        _buildFilieresAndKpisTab(),
+                        _buildAuditTab(),
+                      ],
+                    ),
+                  ),
                 ),
         );
       },

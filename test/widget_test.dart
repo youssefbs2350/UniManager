@@ -47,6 +47,11 @@ void main() {
     expect(find.text('Déconnexion'), findsOneWidget);
 
     // Ouvrir une fiche étudiant
+    await tester.scrollUntilVisible(
+      find.text('Yasmine Benali'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Yasmine Benali'));
     await tester.pumpAndSettle();
     expect(find.byType(StudentDetailScreen), findsOneWidget);

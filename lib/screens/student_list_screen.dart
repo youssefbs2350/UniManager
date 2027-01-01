@@ -3,7 +3,7 @@ import '../models/student_model.dart';
 import '../services/student_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/custom_chips.dart';
-import '../widgets/stat_card.dart';
+import '../widgets/saas_ui.dart';
 import '../widgets/student_avatar.dart';
 import 'student_detail_screen.dart';
 import 'student_form_screen.dart';
@@ -185,44 +185,96 @@ class _StudentListScreenState extends State<StudentListScreen> {
                     constraints: const BoxConstraints(maxWidth: 1400),
                     child: CustomScrollView(
                       slivers: [
-                        // 0. En-tête de page moderne & actions
+                        // 0. En-tête Hero exécutif + KPIs & Actions
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: EdgeInsets.fromLTRB(
-                                isWide ? 24 : 16, 16, isWide ? 24 : 16, 4),
+                                isWide ? 24 : 16, 16, isWide ? 24 : 16, 10),
+                            child: HeroBanner(
+                              badge: _showArchived
+                                  ? 'ARCHIVES ÉTUDIANTES'
+                                  : 'SCOLARITÉ & EFFECTIFS',
+                              title: _showArchived
+                                  ? 'Archives Étudiants'
+                                  : 'Gestion des Étudiants',
+                              subtitle:
+                                  'Suivi centralisé des dossiers, parcours académiques, moyennes et classements',
+                              icon: Icons.school_rounded,
+                              actions: [
+                                if (isWide)
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: AppTheme.primaryBlue,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const StudentFormScreen()),
+                                      );
+                                    },
+                                    icon:
+                                        const Icon(Icons.person_add, size: 18),
+                                    label: const Text('Nouvel étudiant'),
+                                  ),
+                              ],
+                              metrics: [
+                                HeroMetricPill(
+                                  label: 'Effectif total',
+                                  value: '${_repo.totalCount}',
+                                  icon: Icons.people_alt_outlined,
+                                  accentColor: const Color(0xFF38BDF8),
+                                  onTap: () => setState(
+                                      () => _selectedStatusFilter = null),
+                                ),
+                                HeroMetricPill(
+                                  label: 'En cours',
+                                  value: '${_repo.inProgressCount}',
+                                  icon: Icons.play_circle_outline,
+                                  accentColor: AppTheme.statusActive,
+                                  onTap: () => setState(() =>
+                                      _selectedStatusFilter =
+                                          StudentStatus.en_cours),
+                                ),
+                                HeroMetricPill(
+                                  label: 'Diplômés',
+                                  value: '${_repo.graduatedCount}',
+                                  icon: Icons.workspace_premium_outlined,
+                                  accentColor: const Color(0xFFA78BFA),
+                                  onTap: () => setState(() =>
+                                      _selectedStatusFilter =
+                                          StudentStatus.diplome),
+                                ),
+                                HeroMetricPill(
+                                  label: 'Alternants',
+                                  value: '${_repo.alternantCount}',
+                                  icon: Icons.work_outline,
+                                  accentColor: const Color(0xFFFBBF24),
+                                  onTap: () => setState(() =>
+                                      _selectedTypeFilter =
+                                          StudentType.alternant),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // 1. Barre d'outils (Archives, Trier, Filière)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                isWide ? 24 : 16, 4, isWide ? 24 : 16, 6),
                             child: Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
+                              spacing: 8,
+                              runSpacing: 8,
                               alignment: WrapAlignment.spaceBetween,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _showArchived
-                                          ? 'Archives Étudiants'
-                                          : 'Gestion des Étudiants',
-                                      style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Suivi des dossiers, parcours académiques et classements',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: subtitleColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     OutlinedButton.icon(
                                       onPressed: () => setState(
@@ -231,26 +283,26 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                         _showArchived
                                             ? Icons.inventory_2
                                             : Icons.inventory_2_outlined,
-                                        size: 18,
+                                        size: 17,
                                         color: _showArchived
                                             ? AppTheme.statusSuspended
                                             : null,
                                       ),
                                       label: Text(_showArchived
-                                          ? 'Actifs'
+                                          ? 'Voir actifs'
                                           : 'Archives'),
                                     ),
                                     OutlinedButton.icon(
                                       onPressed: _showSortDialog,
                                       icon: const Icon(Icons.sort_rounded,
-                                          size: 18),
+                                          size: 17),
                                       label: const Text('Trier'),
                                     ),
                                     OutlinedButton.icon(
                                       onPressed: _showFiliereFilterDialog,
                                       icon: Icon(
                                         Icons.filter_alt_outlined,
-                                        size: 18,
+                                        size: 17,
                                         color: _selectedFiliereFilter != null
                                             ? Theme.of(context)
                                                 .colorScheme
@@ -260,68 +312,29 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                       label: Text(_selectedFiliereFilter ??
                                           'Filière'),
                                     ),
-                                    if (isWide)
-                                      ElevatedButton.icon(
-                                        onPressed: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const StudentFormScreen()),
-                                          );
-                                        },
-                                        icon: const Icon(Icons.person_add,
-                                            size: 18),
-                                        label: const Text('Nouvel étudiant'),
-                                      ),
                                   ],
                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // 1. Statistiques KPIs
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                                isWide ? 24 : 16, 12, isWide ? 24 : 16, 10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: StatCard(
-                                    title: 'Effectif Total',
-                                    value: '${_repo.totalCount}',
-                                    icon: Icons.people_alt_outlined,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
                                     color: isDark
-                                        ? AppTheme.secondaryCyan
-                                        : AppTheme.primaryBlue,
-                                    onTap: () => setState(
-                                        () => _selectedStatusFilter = null),
+                                        ? AppTheme.cardDark
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? AppTheme.cardBorderDark
+                                          : AppTheme.cardBorder,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: StatCard(
-                                    title: 'En cours',
-                                    value: '${_repo.inProgressCount}',
-                                    icon: Icons.play_circle_outline,
-                                    color: AppTheme.statusActive,
-                                    onTap: () => setState(() =>
-                                        _selectedStatusFilter =
-                                            StudentStatus.en_cours),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: StatCard(
-                                    title: 'Diplômés',
-                                    value: '${_repo.graduatedCount}',
-                                    icon: Icons.school_outlined,
-                                    color: AppTheme.statusGraduated,
-                                    onTap: () => setState(() =>
-                                        _selectedStatusFilter =
-                                            StudentStatus.diplome),
+                                  child: Text(
+                                    '${filteredStudents.length} étudiant${filteredStudents.length > 1 ? 's' : ''}',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: subtitleColor,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -412,21 +425,8 @@ class _StudentListScreenState extends State<StudentListScreen> {
                           ),
                         ),
 
-                        // 4. Nombre de résultats
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: isWide ? 24 : 20, vertical: 6),
-                            child: Text(
-                              '${filteredStudents.length} étudiant${filteredStudents.length > 1 ? 's' : ''} trouvé${filteredStudents.length > 1 ? 's' : ''}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: subtitleColor,
-                              ),
-                            ),
-                          ),
-                        ),
+                        // 4. Espacement grille
+                        const SliverToBoxAdapter(child: SizedBox(height: 6)),
 
                         // 5. Grille responsive des étudiants ou État Vide
                         filteredStudents.isEmpty
@@ -494,7 +494,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                           crossAxisCount: crossAxisCount,
                                           crossAxisSpacing: 14,
                                           mainAxisSpacing: 14,
-                                          mainAxisExtent: 238,
+                                          mainAxisExtent: 292,
                                         ),
                                         delegate: SliverChildBuilderDelegate(
                                           (context, index) {
@@ -590,182 +590,195 @@ class _StudentListScreenState extends State<StudentListScreen> {
       {bool inGrid = false}) {
     final badgeBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
     final badgeText = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final statusAccent = student.statut == StudentStatus.diplome
+        ? AppTheme.statusGraduated
+        : (student.statut == StudentStatus.suspendu
+            ? AppTheme.statusSuspended
+            : AppTheme.statusActive);
+    final pct = (student.progressRatio * 100).round();
 
-    return Card(
+    return HoverSurfaceCard(
       margin: inGrid ? EdgeInsets.zero : const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => StudentDetailScreen(studentId: student.id),
-            ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
+      padding: const EdgeInsets.all(15),
+      accentColor: statusAccent,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => StudentDetailScreen(studentId: student.id),
+          ),
+        );
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  StudentAvatar(student: student, radius: 26, fontSize: 16),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              StudentAvatar(student: student, radius: 25, fontSize: 15),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                student.nomComplet,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                        Flexible(
+                          child: Text(
+                            student.nomComplet,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
                             ),
-                            StatusBadge(status: student.statut, isCompact: true),
-                          ],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        const SizedBox(height: 5),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                student.matricule,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: badgeText,
-                                ),
-                              ),
+                        StatusBadge(status: student.statut, isCompact: true),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            student.matricule,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: badgeText,
                             ),
-                            StudentTypeBadge(studentType: student.studentType),
-                            Text(
-                              student.classe,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.secondaryCyan,
-                              ),
-                            ),
-                          ],
+                          ),
+                        ),
+                        StudentTypeBadge(studentType: student.studentType),
+                        Text(
+                          student.classe,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.secondaryCyan,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Divider(
-                height: 1,
-                color: isDark ? AppTheme.cardBorderDark : AppTheme.cardBorder,
-              ),
-              const SizedBox(height: 8),
-              // Avancement dans le parcours + ce qu'il reste
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${student.filiere} • Année ${student.currentYear}/${student.programDurationYears} (${student.remainingYearsLabel})',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: subtitleColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios, size: 14, color: subtitleColor),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: student.progressRatio,
-                  minHeight: 5,
-                  color: student.statut == StudentStatus.diplome
-                      ? AppTheme.statusGraduated
-                      : AppTheme.secondaryCyan,
-                  backgroundColor: AppTheme.secondaryCyan.withOpacity(0.15),
-                ),
-              ),
-              if (student.statut == StudentStatus.suspendu &&
-                  student.suspensionReason != null &&
-                  student.suspensionReason!.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppTheme.statusSuspended.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Cause suspension : ${student.suspensionReason}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFB45309),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-              if (student.latestRecord != null) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    _miniChip(
-                      'Moy: ${student.latestAverage!.toStringAsFixed(2)}/20',
-                      student.latestAverage! >= 10
-                          ? AppTheme.statusActive
-                          : AppTheme.statusError,
-                    ),
-                    if (student.latestRank != null)
-                      _miniChip(
-                        'Rang: ${student.latestRank}/${student.latestTotalStudents ?? "?"}',
-                        const Color(0xFFD97706),
-                      ),
-                    _miniChip(
-                      student.latestClassification,
-                      AppTheme.accentIndigo,
-                    ),
-                    _miniChip(
-                      student.latestAnnualResult.label,
-                      student.latestAnnualResult == AnnualResult.admis
-                          ? AppTheme.statusActive
-                          : AppTheme.statusError,
-                    ),
                   ],
                 ),
-              ],
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: 11),
+          Divider(
+            height: 1,
+            color: isDark ? AppTheme.cardBorderDark : AppTheme.cardBorder,
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${student.filiere} • Année ${student.currentYear}/${student.programDurationYears} (${student.remainingYearsLabel})',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: subtitleColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: statusAccent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$pct%',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: statusAccent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: student.progressRatio,
+              minHeight: 6,
+              color: statusAccent,
+              backgroundColor: statusAccent.withValues(alpha: 0.15),
+            ),
+          ),
+          if (student.statut == StudentStatus.suspendu &&
+              student.suspensionReason != null &&
+              student.suspensionReason!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppTheme.statusSuspended.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Cause suspension : ${student.suspensionReason}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFB45309),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+          if (student.latestRecord != null) ...[
+            const SizedBox(height: 9),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                _miniChip(
+                  'Moy: ${student.latestAverage!.toStringAsFixed(2)}/20',
+                  student.latestAverage! >= 10
+                      ? AppTheme.statusActive
+                      : AppTheme.statusError,
+                ),
+                if (student.latestRank != null)
+                  _miniChip(
+                    'Rang: ${student.latestRank}/${student.latestTotalStudents ?? "?"}',
+                    const Color(0xFFD97706),
+                  ),
+                _miniChip(
+                  student.latestClassification,
+                  AppTheme.accentIndigo,
+                ),
+                _miniChip(
+                  student.latestAnnualResult.label,
+                  student.latestAnnualResult == AnnualResult.admis
+                      ? AppTheme.statusActive
+                      : AppTheme.statusError,
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

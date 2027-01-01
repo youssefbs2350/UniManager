@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/teacher_model.dart';
 import '../services/teacher_repository.dart';
 import '../theme/app_theme.dart';
+import '../widgets/saas_ui.dart';
 import '../widgets/smart_assignment_sheet.dart';
-import '../widgets/stat_card.dart';
 import '../widgets/teacher_avatar.dart';
 import '../widgets/teacher_badges.dart';
 import 'teacher_analytics_screen.dart';
@@ -197,40 +197,87 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: EdgeInsets.fromLTRB(
-                                isWide ? 24 : 16, 16, isWide ? 24 : 16, 4),
+                                isWide ? 24 : 16, 16, isWide ? 24 : 16, 10),
+                            child: HeroBanner(
+                              badge: _showArchived
+                                  ? 'ARCHIVES CORPS PROFESSORAL'
+                                  : 'CORPS ENSEIGNANT & CHARGES',
+                              title: _showArchived
+                                  ? 'Archives Enseignants'
+                                  : 'Gestion des Enseignants',
+                              subtitle:
+                                  'Suivi des enseignants, volumes horaires, disponibilités et détection de surcharges',
+                              icon: Icons.badge_rounded,
+                              actions: [
+                                if (isWide)
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: AppTheme.primaryBlue,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const TeacherFormScreen()),
+                                      );
+                                    },
+                                    icon:
+                                        const Icon(Icons.person_add, size: 18),
+                                    label: const Text('Nouvel enseignant'),
+                                  ),
+                              ],
+                              metrics: [
+                                HeroMetricPill(
+                                  label: 'Total enseignants',
+                                  value: '${_repo.totalCount}',
+                                  icon: Icons.badge_outlined,
+                                  accentColor: const Color(0xFF38BDF8),
+                                  onTap: () => setState(() {
+                                    _selectedStatusFilter = null;
+                                    _onlyOverloaded = false;
+                                  }),
+                                ),
+                                HeroMetricPill(
+                                  label: 'Actifs',
+                                  value: '${_repo.activeCount}',
+                                  icon: Icons.check_circle_outline,
+                                  accentColor: AppTheme.statusActive,
+                                  onTap: () => setState(() {
+                                    _selectedStatusFilter = TeacherStatus.actif;
+                                    _onlyOverloaded = false;
+                                  }),
+                                ),
+                                HeroMetricPill(
+                                  label: 'Surchargés',
+                                  value: '${_repo.overloadedCount}',
+                                  icon: Icons.warning_amber_rounded,
+                                  accentColor: _repo.overloadedCount > 0
+                                      ? AppTheme.statusError
+                                      : const Color(0xFFA78BFA),
+                                  onTap: () => setState(() {
+                                    _selectedStatusFilter = null;
+                                    _onlyOverloaded = !_onlyOverloaded;
+                                  }),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                isWide ? 24 : 16, 4, isWide ? 24 : 16, 8),
                             child: Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
+                              spacing: 8,
+                              runSpacing: 8,
                               alignment: WrapAlignment.spaceBetween,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _showArchived
-                                          ? 'Archives Enseignants'
-                                          : 'Gestion des Enseignants',
-                                      style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Corps professoral, charges horaires & affectations',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: subtitleColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     OutlinedButton.icon(
                                       onPressed: () => setState(
@@ -239,7 +286,7 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                                         _showArchived
                                             ? Icons.inventory_2
                                             : Icons.inventory_2_outlined,
-                                        size: 18,
+                                        size: 17,
                                         color: _showArchived
                                             ? AppTheme.statusSuspended
                                             : null,
@@ -251,14 +298,14 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                                     OutlinedButton.icon(
                                       onPressed: _showSortDialog,
                                       icon: const Icon(Icons.sort_rounded,
-                                          size: 18),
+                                          size: 17),
                                       label: const Text('Trier'),
                                     ),
                                     OutlinedButton.icon(
                                       onPressed: _showDepartementFilterDialog,
                                       icon: Icon(
                                         Icons.filter_alt_outlined,
-                                        size: 18,
+                                        size: 17,
                                         color:
                                             _selectedDepartementFilter != null
                                                 ? Theme.of(context)
@@ -269,78 +316,35 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                                       label: Text(_selectedDepartementFilter ??
                                           'Département'),
                                     ),
-                                    if (isWide)
-                                      ElevatedButton.icon(
-                                        onPressed: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const TeacherFormScreen()),
-                                          );
-                                        },
-                                        icon: const Icon(Icons.person_add,
-                                            size: 18),
-                                        label: const Text('Nouvel enseignant'),
-                                      ),
                                   ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? AppTheme.cardDark
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? AppTheme.cardBorderDark
+                                          : AppTheme.cardBorder,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${filteredTeachers.length} enseignant${filteredTeachers.length > 1 ? 's' : ''}',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: subtitleColor,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                // 1. KPIs horizontaux
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: StatCard(
-                            title: 'Total Enseignants',
-                            value: '${_repo.totalCount}',
-                            icon: Icons.badge_outlined,
-                            color: isDark
-                                ? AppTheme.secondaryCyan
-                                : AppTheme.primaryBlue,
-                            onTap: () => setState(() {
-                              _selectedStatusFilter = null;
-                              _onlyOverloaded = false;
-                            }),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: StatCard(
-                            title: 'Actifs',
-                            value: '${_repo.activeCount}',
-                            icon: Icons.check_circle_outline,
-                            color: AppTheme.statusActive,
-                            onTap: () => setState(() {
-                              _selectedStatusFilter = TeacherStatus.actif;
-                              _onlyOverloaded = false;
-                            }),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: StatCard(
-                            title: 'Surchargés',
-                            value: '${_repo.overloadedCount}',
-                            icon: Icons.warning_amber_rounded,
-                            color: _repo.overloadedCount > 0
-                                ? AppTheme.statusError
-                                : AppTheme.statusGraduated,
-                            onTap: () => setState(() {
-                              _selectedStatusFilter = null;
-                              _onlyOverloaded = !_onlyOverloaded;
-                            }),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
 
                 // 2. Barre d'actions avancées (Radar Conflits + Affectation Intelligente)
                 SliverToBoxAdapter(
@@ -553,7 +557,7 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                                   crossAxisCount: crossAxisCount,
                                   crossAxisSpacing: 14,
                                   mainAxisSpacing: 14,
-                                  mainAxisExtent: 268,
+                                  mainAxisExtent: 304,
                                 ),
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) {
@@ -566,6 +570,7 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                                       teacherConflictCount,
                                       isDark,
                                       subtitleColor,
+                                      inGrid: true,
                                     );
                                   },
                                   childCount: filteredTeachers.length,
@@ -727,8 +732,9 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
     Teacher teacher,
     int conflictCount,
     bool isDark,
-    Color subtitleColor,
-  ) {
+    Color subtitleColor, {
+    bool inGrid = false,
+  }) {
     final badgeBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
     final badgeText =
         isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
@@ -738,182 +744,177 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
             ? AppTheme.statusSuspended
             : AppTheme.secondaryCyan);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => TeacherDetailScreen(teacherId: teacher.id),
-            ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
+    return HoverSurfaceCard(
+      margin: inGrid ? EdgeInsets.zero : const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
+      accentColor: teacher.statut == TeacherStatus.actif
+          ? workloadColor
+          : AppTheme.statusSuspended,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => TeacherDetailScreen(teacherId: teacher.id),
+          ),
+        );
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TeacherAvatar(teacher: teacher, radius: 26, fontSize: 16),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              TeacherAvatar(teacher: teacher, radius: 25, fontSize: 15),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                teacher.displayName,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                        Flexible(
+                          child: Text(
+                            teacher.displayName,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
                             ),
-                            TeacherStatusBadge(
-                                status: teacher.statut, isCompact: true),
-                          ],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        const SizedBox(height: 5),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                teacher.matricule,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: badgeText,
-                                ),
-                              ),
+                        TeacherStatusBadge(
+                            status: teacher.statut, isCompact: true),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            teacher.matricule,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: badgeText,
                             ),
-                            TeacherContractBadge(
-                                contractType: teacher.contractType),
-                            Text(
-                              teacher.grade.label,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.accentIndigo,
-                              ),
-                            ),
-                          ],
+                          ),
+                        ),
+                        TeacherContractBadge(contractType: teacher.contractType),
+                        Text(
+                          teacher.grade.label,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.accentIndigo,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Divider(
-                height: 1,
-                color: isDark ? AppTheme.cardBorderDark : AppTheme.cardBorder,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${teacher.departement} • ${teacher.assignedWeeklyHours.toStringAsFixed(1)}h / ${teacher.maxWeeklyHours.toStringAsFixed(1)}h sem.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: subtitleColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios,
-                      size: 13, color: subtitleColor),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: teacher.workloadRatio.clamp(0.0, 1.0),
-                  minHeight: 5,
-                  color: workloadColor,
-                  backgroundColor: workloadColor.withOpacity(0.15),
+                  ],
                 ),
-              ),
-              if (teacher.statut != TeacherStatus.actif &&
-                  teacher.statusReason != null &&
-                  teacher.statusReason!.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppTheme.statusSuspended.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Motif : ${teacher.statusReason}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFB45309),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  _miniChip(
-                    '${teacher.assignments.length} séance${teacher.assignments.length > 1 ? 's' : ''}',
-                    AppTheme.primaryBlue,
-                  ),
-                  if (teacher.distinctClasses.isNotEmpty)
-                    _miniChip(
-                      '${teacher.distinctClasses.length} classe${teacher.distinctClasses.length > 1 ? 's' : ''}',
-                      AppTheme.secondaryCyan,
-                    ),
-                  if (teacher.isOverloaded)
-                    _miniChip(
-                      '+${teacher.overtimeHours.toStringAsFixed(1)}h sup.',
-                      AppTheme.statusError,
-                    ),
-                  if (conflictCount > 0)
-                    _miniChip(
-                      '$conflictCount conflit${conflictCount > 1 ? 's' : ''}',
-                      AppTheme.statusError,
-                    )
-                  else if (teacher.statut == TeacherStatus.actif)
-                    _miniChip(
-                      'Sans conflit',
-                      AppTheme.statusActive,
-                    ),
-                ],
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 11),
+          Divider(
+            height: 1,
+            color: isDark ? AppTheme.cardBorderDark : AppTheme.cardBorder,
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${teacher.departement} • ${teacher.assignedWeeklyHours.toStringAsFixed(1)}h / ${teacher.maxWeeklyHours.toStringAsFixed(1)}h sem.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: subtitleColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Icon(Icons.arrow_forward_ios, size: 13, color: subtitleColor),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: teacher.workloadRatio.clamp(0.0, 1.0),
+              minHeight: 6,
+              color: workloadColor,
+              backgroundColor: workloadColor.withValues(alpha: 0.15),
+            ),
+          ),
+          if (teacher.statut != TeacherStatus.actif &&
+              teacher.statusReason != null &&
+              teacher.statusReason!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppTheme.statusSuspended.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Motif : ${teacher.statusReason}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFB45309),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+          const SizedBox(height: 9),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              _miniChip(
+                '${teacher.assignments.length} séance${teacher.assignments.length > 1 ? 's' : ''}',
+                AppTheme.primaryBlue,
+              ),
+              if (teacher.distinctClasses.isNotEmpty)
+                _miniChip(
+                  '${teacher.distinctClasses.length} classe${teacher.distinctClasses.length > 1 ? 's' : ''}',
+                  AppTheme.secondaryCyan,
+                ),
+              if (teacher.isOverloaded)
+                _miniChip(
+                  '+${teacher.overtimeHours.toStringAsFixed(1)}h sup.',
+                  AppTheme.statusError,
+                ),
+              if (conflictCount > 0)
+                _miniChip(
+                  '$conflictCount conflit${conflictCount > 1 ? 's' : ''}',
+                  AppTheme.statusError,
+                )
+              else if (teacher.statut == TeacherStatus.actif)
+                _miniChip(
+                  'Sans conflit',
+                  AppTheme.statusActive,
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

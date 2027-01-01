@@ -102,6 +102,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
 
         return Scaffold(
           appBar: AppBar(
+            automaticallyImplyLeading: false,
             title: const Row(
               children: [
                 Icon(Icons.auto_awesome, color: AppTheme.secondaryCyan),
@@ -109,17 +110,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
                 Text('Assistant IA UniManager'),
               ],
             ),
-            actions: [
-              IconButton(
-                icon: Icon(
-                  _themeController.isDarkMode
-                      ? Icons.light_mode_rounded
-                      : Icons.dark_mode_rounded,
-                ),
-                tooltip: _themeController.isDarkMode ? 'Mode Jour' : 'Mode Nuit',
-                onPressed: () => _themeController.toggleTheme(),
-              ),
-            ],
             bottom: TabBar(
               controller: _tabController,
               tabs: const [
@@ -131,120 +121,191 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
           body: TabBarView(
             controller: _tabController,
             children: [
-              // Onglet 1 : Vrai Chat IA Gemini
-              Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    color: AppTheme.secondaryCyan.withOpacity(0.1),
-                    child: Text(
-                      'Moteur : $_providerLabel',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.secondaryCyan,
+              // Onglet 1 : Chat IA Gemini centré
+              Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.secondaryCyan.withValues(alpha: 0.08),
+                          border: Border(
+                            bottom: BorderSide(
+                              color:
+                                  AppTheme.secondaryCyan.withValues(alpha: 0.2),
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.bolt_rounded,
+                                size: 15, color: AppTheme.secondaryCyan),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Moteur : $_providerLabel',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.secondaryCyan,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                    child: Row(
-                      children: session.isStudentOnly
-                          ? [
-                              _quickChip('Analyse mon profil académique'),
-                              const SizedBox(width: 8),
-                              _quickChip('Comment améliorer ma moyenne ?'),
-                              const SizedBox(width: 8),
-                              _quickChip('Conseils pour réussir mon semestre'),
-                            ]
-                          : [
-                              _quickChip('Compare les alternants et les initiaux'),
-                              const SizedBox(width: 8),
-                              _quickChip(
-                                  'Rédige un email d\'alerte pour les étudiants à risque'),
-                              const SizedBox(width: 8),
-                              _quickChip('Qui est le major et quel est son parcours ?'),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Row(
+                          children: session.isStudentOnly
+                              ? [
+                                  _quickChip('Analyse mon profil académique'),
+                                  const SizedBox(width: 8),
+                                  _quickChip('Comment améliorer ma moyenne ?'),
+                                  const SizedBox(width: 8),
+                                  _quickChip(
+                                      'Conseils pour réussir mon semestre'),
+                                ]
+                              : [
+                                  _quickChip(
+                                      'Compare les alternants et les initiaux'),
+                                  const SizedBox(width: 8),
+                                  _quickChip(
+                                      'Rédige un email d\'alerte pour les étudiants à risque'),
+                                  const SizedBox(width: 8),
+                                  _quickChip(
+                                      'Qui est le major et quel est son parcours ?'),
+                                ],
+                        ),
+                      ),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: _messages.length,
+                          itemBuilder: (context, index) {
+                            final msg = _messages[index];
+                            final isUser = msg['sender'] == 'user';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                mainAxisAlignment: isUser
+                                    ? MainAxisAlignment.end
+                                    : MainAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (!isUser) ...[
+                                    CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor: AppTheme.secondaryCyan
+                                          .withValues(alpha: 0.14),
+                                      child: const Icon(Icons.auto_awesome,
+                                          size: 16,
+                                          color: AppTheme.secondaryCyan),
+                                    ),
+                                    const SizedBox(width: 10),
+                                  ],
+                                  Flexible(
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 620),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 16, vertical: 12),
+                                        decoration: BoxDecoration(
+                                          color: isUser
+                                              ? AppTheme.primaryBlue
+                                              : (isDark
+                                                  ? AppTheme.cardDark
+                                                  : Colors.white),
+                                          borderRadius: BorderRadius.only(
+                                            topLeft: const Radius.circular(18),
+                                            topRight: const Radius.circular(18),
+                                            bottomLeft:
+                                                Radius.circular(isUser ? 18 : 4),
+                                            bottomRight:
+                                                Radius.circular(isUser ? 4 : 18),
+                                          ),
+                                          border: isUser
+                                              ? null
+                                              : Border.all(
+                                                  color: isDark
+                                                      ? AppTheme.cardBorderDark
+                                                      : AppTheme.cardBorder),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(
+                                                  alpha: isDark ? 0.18 : 0.04),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 3),
+                                            ),
+                                          ],
+                                        ),
+                                        child: SelectableText(
+                                          msg['text'] ?? '',
+                                          style: TextStyle(
+                                            color: isUser ? Colors.white : null,
+                                            fontSize: 13.5,
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      if (_isLoadingChat)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: LinearProgressIndicator(),
+                        ),
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _chatController,
+                                  onSubmitted: _sendMessage,
+                                  decoration: const InputDecoration(
+                                    hintText:
+                                        'Posez une question sur les étudiants, notes ou planning...',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              IconButton.filled(
+                                style: IconButton.styleFrom(
+                                  padding: const EdgeInsets.all(14),
+                                  backgroundColor: AppTheme.primaryBlue,
+                                ),
+                                onPressed: () =>
+                                    _sendMessage(_chatController.text),
+                                icon: const Icon(Icons.send_rounded),
+                              ),
                             ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) {
-                        final msg = _messages[index];
-                        final isUser = msg['sender'] == 'user';
-                        return Align(
-                          alignment: isUser
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                            constraints: const BoxConstraints(maxWidth: 340),
-                            decoration: BoxDecoration(
-                              color: isUser
-                                  ? AppTheme.primaryBlue
-                                  : (isDark
-                                      ? AppTheme.cardDark
-                                      : Colors.white),
-                              borderRadius: BorderRadius.circular(14),
-                              border: isUser
-                                  ? null
-                                  : Border.all(
-                                      color: isDark
-                                          ? AppTheme.cardBorderDark
-                                          : AppTheme.cardBorder),
-                            ),
-                            child: SelectableText(
-                              msg['text'] ?? '',
-                              style: TextStyle(
-                                color: isUser ? Colors.white : null,
-                                fontSize: 13.5,
-                              ),
-                            ),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  if (_isLoadingChat)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: LinearProgressIndicator(),
-                    ),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _chatController,
-                              onSubmitted: _sendMessage,
-                              decoration: const InputDecoration(
-                                hintText: 'Demandez n\'importe quoi à Gemini...',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton.filled(
-                            onPressed: () =>
-                                _sendMessage(_chatController.text),
-                            icon: const Icon(Icons.send_rounded),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
 
               // Onglet 2 : Scoring & Détection de décrochage
-              ListView(
+              Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1380),
+                  child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
                   Row(
@@ -292,6 +353,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
                   const SizedBox(height: 10),
                   ...students.map((s) => _buildPredictionCard(s, isDark)),
                 ],
+                  ),
+                ),
               ),
             ],
           ),

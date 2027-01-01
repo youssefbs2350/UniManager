@@ -26,15 +26,15 @@ class AppTheme {
   static const Color primaryBlue = Color(0xFF1E3A8A); // Bleu Universitaire Royal
   static const Color secondaryCyan = Color(0xFF0EA5E9); // Bleu Cyan Moderne
   static const Color accentIndigo = Color(0xFF4F46E5);
-  static const Color backgroundLight = Color(0xFFF8FAFC);
+  static const Color backgroundLight = Color(0xFFF1F5F9); // Ardoise claire douce
   static const Color surfaceWhite = Colors.white;
   static const Color cardBorder = Color(0xFFE2E8F0);
 
   // Couleurs Mode Nuit
-  static const Color backgroundDark = Color(0xFF0B1120);
-  static const Color surfaceDark = Color(0xFF111827);
-  static const Color cardDark = Color(0xFF1E293B);
-  static const Color cardBorderDark = Color(0xFF334155);
+  static const Color backgroundDark = Color(0xFF090E1A);
+  static const Color surfaceDark = Color(0xFF0F172A);
+  static const Color cardDark = Color(0xFF162032);
+  static const Color cardBorderDark = Color(0xFF283548);
 
   // Couleurs d'état
   static const Color statusActive = Color(0xFF10B981); // Vert Émeraude (En cours)
@@ -67,9 +67,10 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: surfaceWhite,
-        elevation: 0,
+        elevation: 1.5,
+        shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.08),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: cardBorder, width: 1),
         ),
       ),
@@ -116,18 +117,30 @@ class AppTheme {
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFF1E293B),
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: cardBorder),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryBlue,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w600,
-            fontSize: 15,
+            fontSize: 14.5,
           ),
         ),
       ),

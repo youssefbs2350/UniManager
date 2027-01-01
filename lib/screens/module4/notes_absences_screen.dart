@@ -250,10 +250,7 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
 
         return Scaffold(
           appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.menu),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
+            automaticallyImplyLeading: false,
             title: Row(
               children: [
                 const Icon(Icons.fact_check_rounded, color: AppTheme.primaryBlue),
@@ -268,17 +265,6 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
               ],
             ),
             actions: [
-              IconButton(
-                tooltip: _themeController.isDarkMode
-                    ? 'Passer en mode jour'
-                    : 'Passer en mode nuit',
-                icon: Icon(
-                  _themeController.isDarkMode
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                ),
-                onPressed: _themeController.toggleTheme,
-              ),
               IconButton(
                 tooltip: 'Synchroniser',
                 icon: const Icon(Icons.refresh_rounded),
@@ -330,14 +316,20 @@ class _NotesAbsencesScreenState extends State<NotesAbsencesScreen>
                           : 'Saisir une note')),
                 )
               : null,
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildNotesTab(classes),
-              _buildAbsencesTab(classes),
-              _buildRankingsTab(classes),
-              _buildDashboardTab(),
-            ],
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1380),
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildNotesTab(classes),
+                  _buildAbsencesTab(classes),
+                  _buildRankingsTab(classes),
+                  _buildDashboardTab(),
+                ],
+              ),
+            ),
           ),
         );
       },
