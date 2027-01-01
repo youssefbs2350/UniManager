@@ -141,14 +141,15 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
   }
 
   void _openDragDropPlanner() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) =>
-          DragDropScheduleSheet(weekStart: _startOfWeek(_focusedDate)),
+      builder: (_) => DragDropScheduleSheet(weekStart: today),
     );
   }
 

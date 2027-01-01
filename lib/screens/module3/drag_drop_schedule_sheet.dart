@@ -136,15 +136,20 @@ class _DragDropScheduleSheetState extends State<DragDropScheduleSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dayNames = const ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
-    final days = List.generate(
-      6,
-      (i) => DateTime(
-        widget.weekStart.year,
-        widget.weekStart.month,
-        widget.weekStart.day + i,
-      ),
+    final weekdayNames = const ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+    final startDay = DateTime(
+      widget.weekStart.year,
+      widget.weekStart.month,
+      widget.weekStart.day,
     );
+    // Jours ouvrables (Lun..Sam) à partir d'aujourd'hui jusqu'à la semaine prochaine (+7 jours)
+    final days = <DateTime>[];
+    for (int offset = 0; offset <= 7; offset++) {
+      final d = startDay.add(Duration(days: offset));
+      if (d.weekday != DateTime.sunday) {
+        days.add(d);
+      }
+    }
 
     return AnimatedBuilder(
       animation: _repo,
@@ -332,7 +337,7 @@ class _DragDropScheduleSheetState extends State<DragDropScheduleSheet> {
                         days.length,
                         (i) => DataColumn(
                           label: Text(
-                              '${dayNames[i]} ${days[i].day.toString().padLeft(2, '0')}/${days[i].month.toString().padLeft(2, '0')}'),
+                              '${weekdayNames[days[i].weekday - 1]} ${days[i].day.toString().padLeft(2, '0')}/${days[i].month.toString().padLeft(2, '0')}'),
                         ),
                       ),
                     ],
