@@ -95,6 +95,27 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       dividerTheme: const DividerThemeData(color: cardBorder, thickness: 1),
+      chipTheme: ChipThemeData(
+        backgroundColor: const Color(0xFFF1F5F9),
+        selectedColor: primaryBlue.withValues(alpha: 0.14),
+        side: const BorderSide(color: cardBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        indicatorColor: primaryBlue,
+        labelColor: primaryBlue,
+        unselectedLabelColor: Color(0xFF64748B),
+        labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        unselectedLabelStyle:
+            TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primaryBlue,
+        foregroundColor: Colors.white,
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryBlue,
@@ -188,6 +209,27 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       dividerTheme: const DividerThemeData(color: cardBorderDark, thickness: 1),
+      chipTheme: ChipThemeData(
+        backgroundColor: surfaceDark,
+        selectedColor: secondaryCyan.withValues(alpha: 0.2),
+        side: const BorderSide(color: cardBorderDark),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        indicatorColor: secondaryCyan,
+        labelColor: secondaryCyan,
+        unselectedLabelColor: Color(0xFF94A3B8),
+        labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        unselectedLabelStyle:
+            TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: secondaryCyan,
+        foregroundColor: const Color(0xFF0F172A),
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: secondaryCyan,

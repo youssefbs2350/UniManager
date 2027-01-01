@@ -56,6 +56,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ouvrir la fiche d'un enseignant
+    await tester.scrollUntilVisible(
+      find.text('Pr. Nadia Ben Salem'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Pr. Nadia Ben Salem'));
     await tester.pumpAndSettle();
     expect(find.byType(TeacherDetailScreen), findsOneWidget);

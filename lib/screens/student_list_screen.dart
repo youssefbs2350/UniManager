@@ -149,285 +149,450 @@ class _StudentListScreenState extends State<StudentListScreen> {
           sortBy: _currentSort,
         );
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(_showArchived ? 'Archives Étudiants' : 'Gestion des Étudiants'),
-            actions: [
-              IconButton(
-                icon: Icon(
-                  _themeController.isDarkMode
-                      ? Icons.light_mode_rounded
-                      : Icons.dark_mode_rounded,
-                ),
-                tooltip: _themeController.isDarkMode ? 'Mode Jour' : 'Mode Nuit',
-                onPressed: () => _themeController.toggleTheme(),
-              ),
-              IconButton(
-                icon: Icon(
-                  _showArchived ? Icons.inventory_2 : Icons.inventory_2_outlined,
-                  color: _showArchived ? AppTheme.statusSuspended : null,
-                ),
-                tooltip: _showArchived ? 'Voir dossiers actifs' : 'Voir les archives',
-                onPressed: () => setState(() => _showArchived = !_showArchived),
-              ),
-              IconButton(
-                icon: const Icon(Icons.sort_rounded),
-                tooltip: 'Trier',
-                onPressed: _showSortDialog,
-              ),
-              IconButton(
-                icon: Icon(
-                  Icons.filter_alt_outlined,
-                  color: _selectedFiliereFilter != null
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
-                tooltip: 'Filtrer par filière',
-                onPressed: _showFiliereFilterDialog,
-              ),
-            ],
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: AppTheme.primaryBlue,
-            icon: const Icon(Icons.person_add, color: Colors.white),
-            label: const Text(
-              'Nouvel étudiant',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const StudentFormScreen()),
-              );
-            },
-          ),
-          body: RefreshIndicator(
-            onRefresh: () async {
-              await _repo.syncWithBackend(includeArchived: _showArchived);
-              if (mounted) setState(() {});
-            },
-            child: CustomScrollView(
-              slivers: [
-                // 1. Statistiques KPIs horizontales
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: StatCard(
-                            title: 'Effectif Total',
-                            value: '${_repo.totalCount}',
-                            icon: Icons.people_alt_outlined,
-                            color: isDark ? AppTheme.secondaryCyan : AppTheme.primaryBlue,
-                            onTap: () => setState(() => _selectedStatusFilter = null),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: StatCard(
-                            title: 'En cours',
-                            value: '${_repo.inProgressCount}',
-                            icon: Icons.play_circle_outline,
-                            color: AppTheme.statusActive,
-                            onTap: () => setState(
-                                () => _selectedStatusFilter = StudentStatus.en_cours),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: StatCard(
-                            title: 'Diplômés',
-                            value: '${_repo.graduatedCount}',
-                            icon: Icons.school_outlined,
-                            color: AppTheme.statusGraduated,
-                            onTap: () => setState(
-                                () => _selectedStatusFilter = StudentStatus.diplome),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final isWide = width >= 760;
+            final crossAxisCount = width >= 1140 ? 3 : (width >= 680 ? 2 : 1);
 
-                // 2. Barre de recherche
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Rechercher par nom, matricule, classe...',
-                        prefixIcon: Icon(Icons.search, color: subtitleColor),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 20),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {});
-                                },
-                              )
-                            : null,
+            return Scaffold(
+              floatingActionButton: isWide
+                  ? null
+                  : FloatingActionButton.extended(
+                      backgroundColor: AppTheme.primaryBlue,
+                      icon: const Icon(Icons.person_add, color: Colors.white),
+                      label: const Text(
+                        'Nouvel étudiant',
+                        style: TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w600),
                       ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const StudentFormScreen()),
+                        );
+                      },
                     ),
-                  ),
-                ),
-
-                // 3. Puces de filtrage rapide (Statut & Type)
-                SliverToBoxAdapter(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        FilterChip(
-                          label: const Text('Tous'),
-                          selected: _selectedStatusFilter == null &&
-                              _selectedTypeFilter == null,
-                          onSelected: (_) => setState(() {
-                            _selectedStatusFilter = null;
-                            _selectedTypeFilter = null;
-                          }),
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('En cours'),
-                          selected: _selectedStatusFilter == StudentStatus.en_cours,
-                          onSelected: (_) => setState(() => _selectedStatusFilter =
-                              _selectedStatusFilter == StudentStatus.en_cours
-                                  ? null
-                                  : StudentStatus.en_cours),
-                          selectedColor: AppTheme.statusActive.withOpacity(0.18),
-                          checkmarkColor: AppTheme.statusActive,
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Suspendus'),
-                          selected: _selectedStatusFilter == StudentStatus.suspendu,
-                          onSelected: (_) => setState(() => _selectedStatusFilter =
-                              _selectedStatusFilter == StudentStatus.suspendu
-                                  ? null
-                                  : StudentStatus.suspendu),
-                          selectedColor: AppTheme.statusSuspended.withOpacity(0.18),
-                          checkmarkColor: AppTheme.statusSuspended,
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Diplômés'),
-                          selected: _selectedStatusFilter == StudentStatus.diplome,
-                          onSelected: (_) => setState(() => _selectedStatusFilter =
-                              _selectedStatusFilter == StudentStatus.diplome
-                                  ? null
-                                  : StudentStatus.diplome),
-                          selectedColor: AppTheme.statusGraduated.withOpacity(0.18),
-                          checkmarkColor: AppTheme.statusGraduated,
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Alternants'),
-                          selected: _selectedTypeFilter == StudentType.alternant,
-                          onSelected: (_) => setState(() => _selectedTypeFilter =
-                              _selectedTypeFilter == StudentType.alternant
-                                  ? null
-                                  : StudentType.alternant),
-                          selectedColor: AppTheme.secondaryCyan.withOpacity(0.18),
-                          checkmarkColor: AppTheme.secondaryCyan,
-                        ),
-                        if (_selectedFiliereFilter != null) ...[
-                          const SizedBox(width: 8),
-                          InputChip(
-                            label: Text(_selectedFiliereFilter!),
-                            onDeleted: () =>
-                                setState(() => _selectedFiliereFilter = null),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 4. Nombre de résultats
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                    child: Text(
-                      '${filteredStudents.length} étudiant${filteredStudents.length > 1 ? 's' : ''} trouvé${filteredStudents.length > 1 ? 's' : ''}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: subtitleColor,
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 5. Liste des étudiants ou État Vide
-                filteredStudents.isEmpty
-                    ? SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.search_off_rounded,
-                                  size: 64, color: subtitleColor),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Aucun étudiant ne correspond aux critères',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+              body: RefreshIndicator(
+                onRefresh: () async {
+                  await _repo.syncWithBackend(includeArchived: _showArchived);
+                  if (mounted) setState(() {});
+                },
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1400),
+                    child: CustomScrollView(
+                      slivers: [
+                        // 0. En-tête de page moderne & actions
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                isWide ? 24 : 16, 16, isWide ? 24 : 16, 4),
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 12,
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _showArchived
+                                          ? 'Archives Étudiants'
+                                          : 'Gestion des Étudiants',
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Suivi des dossiers, parcours académiques et classements',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: subtitleColor,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Modifiez vos filtres ou effectuez une autre recherche.',
-                                style: TextStyle(color: subtitleColor, fontSize: 13),
-                              ),
-                              const SizedBox(height: 16),
-                              OutlinedButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _searchController.clear();
-                                    _selectedStatusFilter = null;
-                                    _selectedTypeFilter = null;
-                                    _selectedFiliereFilter = null;
-                                    _showArchived = false;
-                                  });
-                                },
-                                child: const Text('Réinitialiser les filtres'),
-                              ),
-                            ],
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: () => setState(
+                                          () => _showArchived = !_showArchived),
+                                      icon: Icon(
+                                        _showArchived
+                                            ? Icons.inventory_2
+                                            : Icons.inventory_2_outlined,
+                                        size: 18,
+                                        color: _showArchived
+                                            ? AppTheme.statusSuspended
+                                            : null,
+                                      ),
+                                      label: Text(_showArchived
+                                          ? 'Actifs'
+                                          : 'Archives'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: _showSortDialog,
+                                      icon: const Icon(Icons.sort_rounded,
+                                          size: 18),
+                                      label: const Text('Trier'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: _showFiliereFilterDialog,
+                                      icon: Icon(
+                                        Icons.filter_alt_outlined,
+                                        size: 18,
+                                        color: _selectedFiliereFilter != null
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : null,
+                                      ),
+                                      label: Text(_selectedFiliereFilter ??
+                                          'Filière'),
+                                    ),
+                                    if (isWide)
+                                      ElevatedButton.icon(
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const StudentFormScreen()),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.person_add,
+                                            size: 18),
+                                        label: const Text('Nouvel étudiant'),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      )
-                    : SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final student = filteredStudents[index];
-                              return _buildStudentCard(student, isDark, subtitleColor);
-                            },
-                            childCount: filteredStudents.length,
+
+                        // 1. Statistiques KPIs
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                isWide ? 24 : 16, 12, isWide ? 24 : 16, 10),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: StatCard(
+                                    title: 'Effectif Total',
+                                    value: '${_repo.totalCount}',
+                                    icon: Icons.people_alt_outlined,
+                                    color: isDark
+                                        ? AppTheme.secondaryCyan
+                                        : AppTheme.primaryBlue,
+                                    onTap: () => setState(
+                                        () => _selectedStatusFilter = null),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: StatCard(
+                                    title: 'En cours',
+                                    value: '${_repo.inProgressCount}',
+                                    icon: Icons.play_circle_outline,
+                                    color: AppTheme.statusActive,
+                                    onTap: () => setState(() =>
+                                        _selectedStatusFilter =
+                                            StudentStatus.en_cours),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: StatCard(
+                                    title: 'Diplômés',
+                                    value: '${_repo.graduatedCount}',
+                                    icon: Icons.school_outlined,
+                                    color: AppTheme.statusGraduated,
+                                    onTap: () => setState(() =>
+                                        _selectedStatusFilter =
+                                            StudentStatus.diplome),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-              ],
-            ),
-          ),
+
+                        // 2. Barre de recherche & filtres rapides
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                                horizontal: isWide ? 24 : 16, vertical: 4),
+                            child: isWide
+                                ? Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 2,
+                                        child: TextField(
+                                          controller: _searchController,
+                                          onChanged: (_) => setState(() {}),
+                                          decoration: InputDecoration(
+                                            isDense: true,
+                                            hintText:
+                                                'Rechercher par nom, matricule, classe...',
+                                            prefixIcon: Icon(Icons.search,
+                                                color: subtitleColor),
+                                            suffixIcon: _searchController
+                                                    .text.isNotEmpty
+                                                ? IconButton(
+                                                    icon: const Icon(
+                                                        Icons.clear,
+                                                        size: 18),
+                                                    onPressed: () {
+                                                      _searchController.clear();
+                                                      setState(() {});
+                                                    },
+                                                  )
+                                                : null,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        flex: 3,
+                                        child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            children: _buildFilterChips(),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      TextField(
+                                        controller: _searchController,
+                                        onChanged: (_) => setState(() {}),
+                                        decoration: InputDecoration(
+                                          hintText:
+                                              'Rechercher par nom, matricule, classe...',
+                                          prefixIcon: Icon(Icons.search,
+                                              color: subtitleColor),
+                                          suffixIcon: _searchController
+                                                  .text.isNotEmpty
+                                              ? IconButton(
+                                                  icon: const Icon(Icons.clear,
+                                                      size: 20),
+                                                  onPressed: () {
+                                                    _searchController.clear();
+                                                    setState(() {});
+                                                  },
+                                                )
+                                              : null,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        child: Row(
+                                          children: _buildFilterChips(),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+
+                        // 4. Nombre de résultats
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                                horizontal: isWide ? 24 : 20, vertical: 6),
+                            child: Text(
+                              '${filteredStudents.length} étudiant${filteredStudents.length > 1 ? 's' : ''} trouvé${filteredStudents.length > 1 ? 's' : ''}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: subtitleColor,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        // 5. Grille responsive des étudiants ou État Vide
+                        filteredStudents.isEmpty
+                            ? SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.search_off_rounded,
+                                          size: 64, color: subtitleColor),
+                                      const SizedBox(height: 16),
+                                      const Text(
+                                        'Aucun étudiant ne correspond aux critères',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Modifiez vos filtres ou effectuez une autre recherche.',
+                                        style: TextStyle(
+                                            color: subtitleColor, fontSize: 13),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      OutlinedButton(
+                                        onPressed: () {
+                                          setState(() {
+                                            _searchController.clear();
+                                            _selectedStatusFilter = null;
+                                            _selectedTypeFilter = null;
+                                            _selectedFiliereFilter = null;
+                                            _showArchived = false;
+                                          });
+                                        },
+                                        child: const Text(
+                                            'Réinitialiser les filtres'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                    isWide ? 24 : 16,
+                                    6,
+                                    isWide ? 24 : 16,
+                                    isWide ? 32 : 84),
+                                sliver: crossAxisCount == 1
+                                    ? SliverList(
+                                        delegate: SliverChildBuilderDelegate(
+                                          (context, index) {
+                                            final student =
+                                                filteredStudents[index];
+                                            return _buildStudentCard(
+                                                student, isDark, subtitleColor);
+                                          },
+                                          childCount: filteredStudents.length,
+                                        ),
+                                      )
+                                    : SliverGrid(
+                                        gridDelegate:
+                                            SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: crossAxisCount,
+                                          crossAxisSpacing: 14,
+                                          mainAxisSpacing: 14,
+                                          mainAxisExtent: 238,
+                                        ),
+                                        delegate: SliverChildBuilderDelegate(
+                                          (context, index) {
+                                            final student =
+                                                filteredStudents[index];
+                                            return _buildStudentCard(
+                                                student,
+                                                isDark,
+                                                subtitleColor,
+                                                inGrid: true);
+                                          },
+                                          childCount: filteredStudents.length,
+                                        ),
+                                      ),
+                              ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildStudentCard(Student student, bool isDark, Color subtitleColor) {
+  List<Widget> _buildFilterChips() {
+    return [
+      FilterChip(
+        label: const Text('Tous'),
+        selected: _selectedStatusFilter == null && _selectedTypeFilter == null,
+        onSelected: (_) => setState(() {
+          _selectedStatusFilter = null;
+          _selectedTypeFilter = null;
+        }),
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('En cours'),
+        selected: _selectedStatusFilter == StudentStatus.en_cours,
+        onSelected: (_) => setState(() => _selectedStatusFilter =
+            _selectedStatusFilter == StudentStatus.en_cours
+                ? null
+                : StudentStatus.en_cours),
+        selectedColor: AppTheme.statusActive.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.statusActive,
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('Suspendus'),
+        selected: _selectedStatusFilter == StudentStatus.suspendu,
+        onSelected: (_) => setState(() => _selectedStatusFilter =
+            _selectedStatusFilter == StudentStatus.suspendu
+                ? null
+                : StudentStatus.suspendu),
+        selectedColor: AppTheme.statusSuspended.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.statusSuspended,
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('Diplômés'),
+        selected: _selectedStatusFilter == StudentStatus.diplome,
+        onSelected: (_) => setState(() => _selectedStatusFilter =
+            _selectedStatusFilter == StudentStatus.diplome
+                ? null
+                : StudentStatus.diplome),
+        selectedColor: AppTheme.statusGraduated.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.statusGraduated,
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('Alternants'),
+        selected: _selectedTypeFilter == StudentType.alternant,
+        onSelected: (_) => setState(() => _selectedTypeFilter =
+            _selectedTypeFilter == StudentType.alternant
+                ? null
+                : StudentType.alternant),
+        selectedColor: AppTheme.secondaryCyan.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.secondaryCyan,
+      ),
+      if (_selectedFiliereFilter != null) ...[
+        const SizedBox(width: 8),
+        InputChip(
+          label: Text(_selectedFiliereFilter!),
+          onDeleted: () => setState(() => _selectedFiliereFilter = null),
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildStudentCard(Student student, bool isDark, Color subtitleColor,
+      {bool inGrid = false}) {
     final badgeBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
     final badgeText = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: inGrid ? EdgeInsets.zero : const EdgeInsets.only(bottom: 12),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {

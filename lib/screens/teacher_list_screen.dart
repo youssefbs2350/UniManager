@@ -158,76 +158,137 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
         );
         final allConflicts = _repo.detectAllConflicts();
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              _showArchived
-                  ? 'Archives Enseignants'
-                  : 'Gestion des Enseignants',
-            ),
-            actions: [
-              IconButton(
-                icon: Icon(
-                  _themeController.isDarkMode
-                      ? Icons.light_mode_rounded
-                      : Icons.dark_mode_rounded,
-                ),
-                tooltip:
-                    _themeController.isDarkMode ? 'Mode Jour' : 'Mode Nuit',
-                onPressed: () => _themeController.toggleTheme(),
-              ),
-              IconButton(
-                icon: Icon(
-                  _showArchived
-                      ? Icons.inventory_2
-                      : Icons.inventory_2_outlined,
-                  color: _showArchived ? AppTheme.statusSuspended : null,
-                ),
-                tooltip: _showArchived
-                    ? 'Voir fiches actives'
-                    : 'Voir les archives',
-                onPressed: () =>
-                    setState(() => _showArchived = !_showArchived),
-              ),
-              IconButton(
-                icon: const Icon(Icons.sort_rounded),
-                tooltip: 'Trier',
-                onPressed: _showSortDialog,
-              ),
-              IconButton(
-                icon: Icon(
-                  Icons.filter_alt_outlined,
-                  color: _selectedDepartementFilter != null
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
-                tooltip: 'Filtrer par département',
-                onPressed: _showDepartementFilterDialog,
-              ),
-            ],
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: AppTheme.primaryBlue,
-            icon: const Icon(Icons.person_add, color: Colors.white),
-            label: const Text(
-              'Nouvel enseignant',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const TeacherFormScreen()),
-              );
-            },
-          ),
-          body: RefreshIndicator(
-            onRefresh: () async {
-              await _repo.syncWithBackend(includeArchived: _showArchived);
-              if (mounted) setState(() {});
-            },
-            child: CustomScrollView(
-              slivers: [
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final isWide = width >= 760;
+            final crossAxisCount = width >= 1140 ? 3 : (width >= 680 ? 2 : 1);
+
+            return Scaffold(
+              floatingActionButton: isWide
+                  ? null
+                  : FloatingActionButton.extended(
+                      backgroundColor: AppTheme.primaryBlue,
+                      icon: const Icon(Icons.person_add, color: Colors.white),
+                      label: const Text(
+                        'Nouvel enseignant',
+                        style: TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w600),
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const TeacherFormScreen()),
+                        );
+                      },
+                    ),
+              body: RefreshIndicator(
+                onRefresh: () async {
+                  await _repo.syncWithBackend(includeArchived: _showArchived);
+                  if (mounted) setState(() {});
+                },
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1400),
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                isWide ? 24 : 16, 16, isWide ? 24 : 16, 4),
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 12,
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _showArchived
+                                          ? 'Archives Enseignants'
+                                          : 'Gestion des Enseignants',
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Corps professoral, charges horaires & affectations',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: subtitleColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: () => setState(
+                                          () => _showArchived = !_showArchived),
+                                      icon: Icon(
+                                        _showArchived
+                                            ? Icons.inventory_2
+                                            : Icons.inventory_2_outlined,
+                                        size: 18,
+                                        color: _showArchived
+                                            ? AppTheme.statusSuspended
+                                            : null,
+                                      ),
+                                      label: Text(_showArchived
+                                          ? 'Fiches actives'
+                                          : 'Archives'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: _showSortDialog,
+                                      icon: const Icon(Icons.sort_rounded,
+                                          size: 18),
+                                      label: const Text('Trier'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: _showDepartementFilterDialog,
+                                      icon: Icon(
+                                        Icons.filter_alt_outlined,
+                                        size: 18,
+                                        color:
+                                            _selectedDepartementFilter != null
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                : null,
+                                      ),
+                                      label: Text(_selectedDepartementFilter ??
+                                          'Département'),
+                                    ),
+                                    if (isWide)
+                                      ElevatedButton.icon(
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const TeacherFormScreen()),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.person_add,
+                                            size: 18),
+                                        label: const Text('Nouvel enseignant'),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                 // 1. KPIs horizontaux
                 SliverToBoxAdapter(
                   child: Padding(
@@ -324,128 +385,83 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                   ),
                 ),
 
-                // 3. Barre de recherche
+                // 3. Barre de recherche & filtres rapides
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText:
-                            'Rechercher par nom, matricule, spécialité, matière...',
-                        prefixIcon: Icon(Icons.search, color: subtitleColor),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 20),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {});
-                                },
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 4. Puces de filtrage rapide
-                SliverToBoxAdapter(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        FilterChip(
-                          label: const Text('Tous'),
-                          selected: _selectedStatusFilter == null &&
-                              _selectedContractFilter == null &&
-                              !_onlyOverloaded,
-                          onSelected: (_) => setState(() {
-                            _selectedStatusFilter = null;
-                            _selectedContractFilter = null;
-                            _onlyOverloaded = false;
-                          }),
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Actifs'),
-                          selected:
-                              _selectedStatusFilter == TeacherStatus.actif,
-                          onSelected: (_) => setState(() =>
-                              _selectedStatusFilter =
-                                  _selectedStatusFilter == TeacherStatus.actif
-                                      ? null
-                                      : TeacherStatus.actif),
-                          selectedColor:
-                              AppTheme.statusActive.withOpacity(0.18),
-                          checkmarkColor: AppTheme.statusActive,
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('En congé'),
-                          selected:
-                              _selectedStatusFilter == TeacherStatus.en_conge,
-                          onSelected: (_) => setState(() =>
-                              _selectedStatusFilter = _selectedStatusFilter ==
-                                      TeacherStatus.en_conge
-                                  ? null
-                                  : TeacherStatus.en_conge),
-                          selectedColor:
-                              AppTheme.statusSuspended.withOpacity(0.18),
-                          checkmarkColor: AppTheme.statusSuspended,
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Permanents'),
-                          selected: _selectedContractFilter ==
-                              TeacherContractType.permanent,
-                          onSelected: (_) => setState(() =>
-                              _selectedContractFilter =
-                                  _selectedContractFilter ==
-                                          TeacherContractType.permanent
-                                      ? null
-                                      : TeacherContractType.permanent),
-                          selectedColor:
-                              AppTheme.secondaryCyan.withOpacity(0.18),
-                          checkmarkColor: AppTheme.secondaryCyan,
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Vacataires'),
-                          selected: _selectedContractFilter ==
-                              TeacherContractType.vacataire,
-                          onSelected: (_) => setState(() =>
-                              _selectedContractFilter =
-                                  _selectedContractFilter ==
-                                          TeacherContractType.vacataire
-                                      ? null
-                                      : TeacherContractType.vacataire),
-                          selectedColor:
-                              AppTheme.accentIndigo.withOpacity(0.18),
-                          checkmarkColor: AppTheme.accentIndigo,
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Surchargés'),
-                          selected: _onlyOverloaded,
-                          onSelected: (_) => setState(
-                              () => _onlyOverloaded = !_onlyOverloaded),
-                          selectedColor:
-                              AppTheme.statusError.withOpacity(0.18),
-                          checkmarkColor: AppTheme.statusError,
-                        ),
-                        if (_selectedDepartementFilter != null) ...[
-                          const SizedBox(width: 8),
-                          InputChip(
-                            label: Text(_selectedDepartementFilter!),
-                            onDeleted: () => setState(
-                                () => _selectedDepartementFilter = null),
+                    padding: EdgeInsets.fromLTRB(
+                        isWide ? 24 : 16, 10, isWide ? 24 : 16, 4),
+                    child: isWide
+                        ? Row(
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: TextField(
+                                  controller: _searchController,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    hintText:
+                                        'Rechercher par nom, matricule, spécialité...',
+                                    prefixIcon: Icon(Icons.search,
+                                        color: subtitleColor),
+                                    suffixIcon:
+                                        _searchController.text.isNotEmpty
+                                            ? IconButton(
+                                                icon: const Icon(Icons.clear,
+                                                    size: 18),
+                                                onPressed: () {
+                                                  _searchController.clear();
+                                                  setState(() {});
+                                                },
+                                              )
+                                            : null,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 3,
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: _buildTeacherFilterChips(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextField(
+                                controller: _searchController,
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  hintText:
+                                      'Rechercher par nom, matricule, spécialité, matière...',
+                                  prefixIcon:
+                                      Icon(Icons.search, color: subtitleColor),
+                                  suffixIcon: _searchController.text.isNotEmpty
+                                      ? IconButton(
+                                          icon:
+                                              const Icon(Icons.clear, size: 20),
+                                          onPressed: () {
+                                            _searchController.clear();
+                                            setState(() {});
+                                          },
+                                        )
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: _buildTeacherFilterChips(),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
                   ),
                 ),
 
@@ -508,31 +524,139 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                         ),
                       )
                     : SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 86),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final teacher = filteredTeachers[index];
-                              final teacherConflictCount = allConflicts
-                                  .where((c) => c.teacherId == teacher.id)
-                                  .length;
-                              return _buildTeacherCard(
-                                teacher,
-                                teacherConflictCount,
-                                isDark,
-                                subtitleColor,
-                              );
-                            },
-                            childCount: filteredTeachers.length,
-                          ),
-                        ),
+                        padding: EdgeInsets.fromLTRB(
+                            isWide ? 24 : 16,
+                            6,
+                            isWide ? 24 : 16,
+                            isWide ? 32 : 86),
+                        sliver: crossAxisCount == 1
+                            ? SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    final teacher = filteredTeachers[index];
+                                    final teacherConflictCount = allConflicts
+                                        .where((c) => c.teacherId == teacher.id)
+                                        .length;
+                                    return _buildTeacherCard(
+                                      teacher,
+                                      teacherConflictCount,
+                                      isDark,
+                                      subtitleColor,
+                                    );
+                                  },
+                                  childCount: filteredTeachers.length,
+                                ),
+                              )
+                            : SliverGrid(
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  crossAxisSpacing: 14,
+                                  mainAxisSpacing: 14,
+                                  mainAxisExtent: 268,
+                                ),
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    final teacher = filteredTeachers[index];
+                                    final teacherConflictCount = allConflicts
+                                        .where((c) => c.teacherId == teacher.id)
+                                        .length;
+                                    return _buildTeacherCard(
+                                      teacher,
+                                      teacherConflictCount,
+                                      isDark,
+                                      subtitleColor,
+                                    );
+                                  },
+                                  childCount: filteredTeachers.length,
+                                ),
+                              ),
                       ),
               ],
             ),
           ),
+        ),
+        ),
+        );
+          },
         );
       },
     );
+  }
+
+  List<Widget> _buildTeacherFilterChips() {
+    return [
+      FilterChip(
+        label: const Text('Tous'),
+        selected: _selectedStatusFilter == null &&
+            _selectedContractFilter == null &&
+            !_onlyOverloaded,
+        onSelected: (_) => setState(() {
+          _selectedStatusFilter = null;
+          _selectedContractFilter = null;
+          _onlyOverloaded = false;
+        }),
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('Actifs'),
+        selected: _selectedStatusFilter == TeacherStatus.actif,
+        onSelected: (_) => setState(() => _selectedStatusFilter =
+            _selectedStatusFilter == TeacherStatus.actif
+                ? null
+                : TeacherStatus.actif),
+        selectedColor: AppTheme.statusActive.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.statusActive,
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('En congé'),
+        selected: _selectedStatusFilter == TeacherStatus.en_conge,
+        onSelected: (_) => setState(() => _selectedStatusFilter =
+            _selectedStatusFilter == TeacherStatus.en_conge
+                ? null
+                : TeacherStatus.en_conge),
+        selectedColor: AppTheme.statusSuspended.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.statusSuspended,
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('Permanents'),
+        selected: _selectedContractFilter == TeacherContractType.permanent,
+        onSelected: (_) => setState(() => _selectedContractFilter =
+            _selectedContractFilter == TeacherContractType.permanent
+                ? null
+                : TeacherContractType.permanent),
+        selectedColor: AppTheme.secondaryCyan.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.secondaryCyan,
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('Vacataires'),
+        selected: _selectedContractFilter == TeacherContractType.vacataire,
+        onSelected: (_) => setState(() => _selectedContractFilter =
+            _selectedContractFilter == TeacherContractType.vacataire
+                ? null
+                : TeacherContractType.vacataire),
+        selectedColor: AppTheme.accentIndigo.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.accentIndigo,
+      ),
+      const SizedBox(width: 8),
+      FilterChip(
+        label: const Text('Surchargés'),
+        selected: _onlyOverloaded,
+        onSelected: (_) => setState(() => _onlyOverloaded = !_onlyOverloaded),
+        selectedColor: AppTheme.statusError.withValues(alpha: 0.18),
+        checkmarkColor: AppTheme.statusError,
+      ),
+      if (_selectedDepartementFilter != null) ...[
+        const SizedBox(width: 8),
+        InputChip(
+          label: Text(_selectedDepartementFilter!),
+          onDeleted: () => setState(() => _selectedDepartementFilter = null),
+        ),
+      ],
+    ];
   }
 
   Widget _buildAdvancedActionCard({
