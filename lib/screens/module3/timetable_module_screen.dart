@@ -171,92 +171,201 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
     );
   }
 
-  void _openConflictsModal(List<ScheduleConflict> conflicts) {
+  void _openConflictsModal(List<ScheduleConflict> initialConflicts) {
+    bool isResolving = false;
+    List<String> resolutionLog = [];
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalCtx, setModalState) {
+          final conflicts = _repo.detectAllConflicts();
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    conflicts.isEmpty
-                        ? Icons.verified_rounded
-                        : Icons.warning_amber_rounded,
-                    color: conflicts.isEmpty
-                        ? AppTheme.statusActive
-                        : AppTheme.statusError,
+                  Row(
+                    children: [
+                      Icon(
+                        conflicts.isEmpty
+                            ? Icons.verified_rounded
+                            : Icons.warning_amber_rounded,
+                        color: conflicts.isEmpty
+                            ? AppTheme.statusActive
+                            : AppTheme.statusError,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          conflicts.isEmpty
+                              ? 'Aucun conflit détecté'
+                              : '${conflicts.length} conflit(s) détecté(s)',
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      conflicts.isEmpty
-                          ? 'Aucun conflit détecté'
-                          : '${conflicts.length} conflit(s) détecté(s)',
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.bold),
+                  const SizedBox(height: 10),
+                  if (resolutionLog.isNotEmpty) ...[
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.statusActive.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color:
+                                AppTheme.statusActive.withValues(alpha: 0.35)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${resolutionLog.length} conflit(s) résolu(s) automatiquement :',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              color: AppTheme.statusActive,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ...resolutionLog.map(
+                            (line) => Padding(
+                              padding: const EdgeInsets.only(bottom: 3),
+                              child: Text('• $line',
+                                  style: const TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(ctx),
+                  ],
+                  if (conflicts.isEmpty)
+                    const Text(
+                      'Toutes les séances planifiées respectent les règles d\'occupation des salles, la disponibilité des enseignants et les créneaux des classes.',
+                      style:
+                          TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 320),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: conflicts.length,
+                        itemBuilder: (_, i) {
+                          final c = conflicts[i];
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: AppTheme.statusError
+                                    .withValues(alpha: 0.14),
+                                child: const Icon(Icons.error_outline,
+                                    color: AppTheme.statusError),
+                              ),
+                              title: Text('${c.type} • ${c.resource}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13.5)),
+                              subtitle: Text(
+                                '${c.date} : ${c.sessionA.matiereCode} (${c.sessionA.heureDebut}-${c.sessionA.heureFin}) vs ${c.sessionB.matiereCode} (${c.sessionB.heureDebut}-${c.sessionB.heureFin})',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  if (conflicts.isNotEmpty &&
+                      _session.canViewConflictsAndGenerate) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.statusActive,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: isResolving
+                            ? null
+                            : () async {
+                                setModalState(() => isResolving = true);
+                                try {
+                                  final res =
+                                      await _repo.autoResolveConflicts();
+                                  final details =
+                                      List<String>.from(res['details'] ?? []);
+                                  if (!modalCtx.mounted) return;
+                                  setModalState(() {
+                                    isResolving = false;
+                                    resolutionLog = details;
+                                  });
+                                  if (mounted) {
+                                    setState(() {});
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                            '${res['resolvedCount']} conflit(s) résolu(s) automatiquement.'),
+                                        backgroundColor: AppTheme.statusActive,
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (modalCtx.mounted) {
+                                    setModalState(() => isResolving = false);
+                                  }
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Erreur : $e'),
+                                        backgroundColor: AppTheme.statusError,
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                        icon: isResolving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.auto_fix_high_rounded),
+                        label: Text(isResolving
+                            ? 'Résolution en cours...'
+                            : 'Résoudre automatiquement les conflits'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Fermer'),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              if (conflicts.isEmpty)
-                const Text(
-                  'Toutes les séances planifiées respectent les règles d\'occupation des salles, la disponibilité des enseignants et les créneaux des classes.',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
-                )
-              else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 360),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: conflicts.length,
-                    itemBuilder: (_, i) {
-                      final c = conflicts[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor:
-                                AppTheme.statusError.withOpacity(0.14),
-                            child: const Icon(Icons.error_outline,
-                                color: AppTheme.statusError),
-                          ),
-                          title: Text('${c.type} • ${c.resource}',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 13.5)),
-                          subtitle: Text(
-                            '${c.date} : ${c.sessionA.matiereCode} (${c.sessionA.heureDebut}-${c.sessionA.heureFin}) vs ${c.sessionB.matiereCode} (${c.sessionB.heureDebut}-${c.sessionB.heureFin})',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Fermer'),
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

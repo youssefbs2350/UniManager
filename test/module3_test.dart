@@ -285,4 +285,10 @@ void main() {
       isTrue,
     );
   });
+
+  test('autoResolveConflicts resolves room and schedule conflicts automatically', () async {
+    final repo = CourseScheduleRepository();
+    await repo.autoResolveConflicts();
+    expect(repo.detectAllConflicts(), isEmpty);
+  });
 }

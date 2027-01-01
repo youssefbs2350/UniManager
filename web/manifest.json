@@ -1,11 +1,12 @@
 {
-    "name": "unimanager",
-    "short_name": "unimanager",
-    "start_url": ".",
+    "name": "UniManager — Gestion Universitaire",
+    "short_name": "UniManager",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#1E3A8A",
+    "description": "Plateforme de gestion universitaire : dossiers étudiants, emplois du temps, salles, notes, absences et assistant IA.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

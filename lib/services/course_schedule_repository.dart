@@ -292,6 +292,140 @@ class CourseScheduleRepository extends ChangeNotifier {
     return messages;
   }
 
+  /// Résout automatiquement les conflits détectés (changement de salle libre en priorité,
+  /// sinon décalage vers le prochain créneau disponible sans conflit).
+  Future<Map<String, dynamic>> autoResolveConflicts() async {
+    int resolvedCount = 0;
+    final details = <String>[];
+    const standardSlots = [
+      ['08:30', '10:00'],
+      ['10:15', '11:45'],
+      ['13:30', '15:00'],
+      ['15:15', '16:45'],
+      ['17:00', '18:30'],
+    ];
+
+    // On itère tant qu'on arrive à résoudre au moins un conflit (max 25 passes par sécurité)
+    for (int pass = 0; pass < 25; pass++) {
+      final conflicts = detectAllConflicts();
+      if (conflicts.isEmpty) break;
+
+      bool resolvedInPass = false;
+      for (final conflict in conflicts) {
+        final target = conflict.sessionB;
+        final currentRoom = getRoomById(target.salleId);
+
+        // 1. Si conflit de salle : chercher une autre salle disponible sur le même créneau
+        if (conflict.type == 'SALLE') {
+          final candidateRooms = rooms
+              .where((r) =>
+                  !r.archived && r.disponible && r.id != target.salleId)
+              .toList()
+            ..sort((a, b) {
+              final aSameType = a.type == currentRoom?.type ? 0 : 1;
+              final bSameType = b.type == currentRoom?.type ? 0 : 1;
+              if (aSameType != bSameType) return aSameType.compareTo(bSameType);
+              final aEnoughCap =
+                  a.capacite >= (currentRoom?.capacite ?? 0) ? 0 : 1;
+              final bEnoughCap =
+                  b.capacite >= (currentRoom?.capacite ?? 0) ? 0 : 1;
+              if (aEnoughCap != bEnoughCap) {
+                return aEnoughCap.compareTo(bEnoughCap);
+              }
+              return a.capacite.compareTo(b.capacite);
+            });
+
+          RoomModel? freeRoom;
+          for (final r in candidateRooms) {
+            final candidate = target.copyWith(
+              salleId: r.id,
+              salleNom: r.nom,
+            );
+            if (checkCandidateConflicts(candidate, excludeSessionId: target.id)
+                .isEmpty) {
+              freeRoom = r;
+              break;
+            }
+          }
+
+          if (freeRoom != null) {
+            await updateSession(target.copyWith(
+              salleId: freeRoom.id,
+              salleNom: freeRoom.nom,
+            ));
+            resolvedCount++;
+            details.add(
+                '${target.matiereCode} (${target.classe}) : salle ${target.salleNom} → ${freeRoom.nom}');
+            resolvedInPass = true;
+            break;
+          }
+        }
+
+        // 2. Sinon (conflit enseignant/classe ou aucune salle libre sur ce créneau) :
+        // chercher le prochain créneau + salle libre sur les 6 prochains jours ouvrables
+        ScheduleSessionModel? movedSession;
+        for (int dayOffset = 0; dayOffset <= 6 && movedSession == null; dayOffset++) {
+          final candidateDate = DateTime(
+            target.date.year,
+            target.date.month,
+            target.date.day,
+          ).add(Duration(days: dayOffset));
+          if (candidateDate.weekday == DateTime.sunday) continue;
+
+          for (final slot in standardSlots) {
+            if (dayOffset == 0 &&
+                slot[0] == target.heureDebut &&
+                slot[1] == target.heureFin) {
+              continue;
+            }
+
+            // Essayer d'abord la salle actuelle, puis les autres salles disponibles
+            final candidateRooms = <RoomModel>[
+              if (currentRoom != null && currentRoom.disponible) currentRoom,
+              ...rooms.where((r) =>
+                  !r.archived && r.disponible && r.id != target.salleId),
+            ];
+
+            for (final r in candidateRooms) {
+              final candidate = target.copyWith(
+                date: candidateDate,
+                heureDebut: slot[0],
+                heureFin: slot[1],
+                salleId: r.id,
+                salleNom: r.nom,
+              );
+              if (checkCandidateConflicts(candidate,
+                      excludeSessionId: target.id)
+                  .isEmpty) {
+                movedSession = candidate;
+                break;
+              }
+            }
+            if (movedSession != null) break;
+          }
+        }
+
+        if (movedSession != null) {
+          await updateSession(movedSession);
+          resolvedCount++;
+          details.add(
+              '${target.matiereCode} (${target.classe}) : déplacé au ${movedSession.dateIso} ${movedSession.heureDebut}-${movedSession.heureFin} (${movedSession.salleNom})');
+          resolvedInPass = true;
+          break;
+        }
+      }
+
+      if (!resolvedInPass) break;
+    }
+
+    final remaining = detectAllConflicts().length;
+    return {
+      'resolvedCount': resolvedCount,
+      'remainingCount': remaining,
+      'details': details,
+    };
+  }
+
   // --- CRUD MATIÈRES ---
 
   SubjectModel? getSubjectById(String id) {
