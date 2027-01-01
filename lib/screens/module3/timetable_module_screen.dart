@@ -578,8 +578,9 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
   // ===========================================================================
   Widget _buildPlanningTab(
       bool isDark, Color subtitleColor, List<ScheduleConflict> conflicts) {
-    final weekStart = _startOfWeek(_focusedDate);
-    final weekEnd = weekStart.add(const Duration(days: 5)); // Lundi -> Samedi
+    final weekStart = DateTime(
+        _focusedDate.year, _focusedDate.month, _focusedDate.day);
+    final weekEnd = weekStart.add(const Duration(days: 7)); // Aujourd'hui -> Semaine prochaine
     final startRange = _isWeeklyView
         ? weekStart
         : DateTime(_focusedDate.year, _focusedDate.month, _focusedDate.day);
