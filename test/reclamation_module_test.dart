@@ -66,4 +66,27 @@ void main() {
     expect(complaint.priority, ReclamationPriority.HAUTE);
     expect(complaint.status, ReclamationStatus.EN_COURS);
   });
+
+  testWidgets(
+      'Teacher cannot submit NOTES reclamation and sees Traitement tab for own classes',
+      (WidgetTester tester) async {
+    final session = UserSessionController();
+    session.setTeacherDemoIdentity('Dr. Nadia Benjelloun');
+    session.setRole(UserRole.enseignant);
+
+    await tester.pumpWidget(const MaterialApp(home: ReclamationModuleScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Traitement'), findsOneWidget);
+
+    await tester.tap(find.text('Nouvelle réclamation'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Note concernée (mes notes)'), findsNothing);
+    expect(find.text('NOTES'), findsNothing);
+
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    session.setRole(UserRole.administrateur);
+  });
 }

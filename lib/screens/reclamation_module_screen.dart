@@ -35,10 +35,40 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
   @override
   void initState() {
     super.initState();
-    final showTreatTab = !_session.isStudentOnly && !_session.isTeacherOnly;
-    _tabs = TabController(length: showTreatTab ? 2 : 1, vsync: this);
+    _tabs = TabController(length: _session.isStudentOnly ? 1 : 2, vsync: this);
     _repo.seedIfEmpty();
     _repo.sync();
+  }
+
+  Set<String> get _teacherAllowedClasses {
+    if (!_session.isTeacherOnly) return {};
+    return {
+      for (final s in _scheduleRepo.sessions)
+        if (_scheduleRepo.teacherMatches(s.enseignantNom, _session.teacherName))
+          s.classe,
+      for (final c in _scheduleRepo.courses)
+        if (_scheduleRepo.teacherMatches(c.enseignantNom, _session.teacherName))
+          c.classe,
+    };
+  }
+
+  bool _isTeacherClassReclamation(ReclamationModel item) {
+    if (!_session.isTeacherOnly) return false;
+    final classes = _teacherAllowedClasses;
+    if (item.classe != null &&
+        classes.any((c) => c.toLowerCase() == item.classe!.toLowerCase())) {
+      return true;
+    }
+    final studentMatch = _studentRepo.activeDirectoryStudents
+        .where((s) =>
+            s.id == item.requesterId ||
+            s.nomComplet.toLowerCase() == item.requesterName.toLowerCase())
+        .firstOrNull;
+    if (studentMatch != null &&
+        classes.any((c) => c.toLowerCase() == studentMatch.classe.toLowerCase())) {
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -48,7 +78,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
     super.dispose();
   }
 
-  List<ReclamationModel> get _filtered {
+  List<ReclamationModel> _filtered({bool forTeacherTreatment = false}) {
     final query = _searchController.text.trim().toLowerCase();
     return _repo.items.where((item) {
       if (_session.isStudentOnly &&
@@ -57,6 +87,16 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
           item.requesterName.toLowerCase() !=
               _session.studentName.toLowerCase()) {
         return false;
+      }
+      if (_session.isTeacherOnly) {
+        if (forTeacherTreatment) {
+          if (!_isTeacherClassReclamation(item)) return false;
+        } else {
+          final isOwn = item.requesterId == _repo.userId ||
+              item.requesterName.toLowerCase() ==
+                  _session.teacherName.toLowerCase();
+          if (!isOwn && !_isTeacherClassReclamation(item)) return false;
+        }
       }
       final matchesQuery = query.isEmpty ||
           item.reference.toLowerCase().contains(query) ||
@@ -74,17 +114,26 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
     return AnimatedBuilder(
       animation: _repo,
       builder: (context, _) {
-        final items = _filtered;
-        final pending = items.where((item) => item.status == ReclamationStatus.EN_ATTENTE).length;
-        final inProgress = items.where((item) => item.status == ReclamationStatus.EN_COURS).length;
-        final resolved = items.where((item) => item.status == ReclamationStatus.RESOLUE).length;
+        final items = _filtered();
+        final treatItems = _session.isTeacherOnly
+            ? _filtered(forTeacherTreatment: true)
+            : items;
+        final pending = treatItems
+            .where((item) => item.status == ReclamationStatus.EN_ATTENTE)
+            .length;
+        final inProgress = treatItems
+            .where((item) => item.status == ReclamationStatus.EN_COURS)
+            .length;
+        final resolved = treatItems
+            .where((item) => item.status == ReclamationStatus.RESOLUE)
+            .length;
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
             title: const Text('Gestion des Réclamations'),
             bottom: TabBar(
               controller: _tabs,
-              tabs: (_session.isStudentOnly || _session.isTeacherOnly)
+              tabs: _session.isStudentOnly
                   ? const [
                       Tab(
                           icon: Icon(Icons.inbox_outlined),
@@ -133,12 +182,12 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
               constraints: const BoxConstraints(maxWidth: 1380),
               child: TabBarView(
                 controller: _tabs,
-                children: (_session.isStudentOnly || _session.isTeacherOnly)
+                children: _session.isStudentOnly
                     ? [_buildList(items)]
                     : [
                         _buildList(items),
                         _buildStaffDashboard(
-                            items, pending, inProgress, resolved),
+                            treatItems, pending, inProgress, resolved),
                       ],
               ),
             ),
@@ -360,17 +409,26 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
   Future<void> _showCreateDialog() async {
     final objet = TextEditingController();
     final description = TextEditingController();
-    ReclamationCategory category = ReclamationCategory.NOTES;
+    final allowedCategories = _session.isTeacherOnly
+        ? ReclamationCategory.values
+            .where((c) => c != ReclamationCategory.NOTES)
+            .toList()
+        : ReclamationCategory.values;
+    ReclamationCategory category = allowedCategories.first;
     ReclamationPriority priority = ReclamationPriority.NORMALE;
     ReclamationAttachmentModel? attachment;
 
     final student = _studentRepo.getById(_session.studentId);
     final activeClasse = _session.isStudentOnly
         ? (student?.classe ?? _session.studentClass)
-        : (student?.classe ?? '');
+        : (_session.isTeacherOnly ? '' : (student?.classe ?? ''));
 
     final classSessions = _scheduleRepo.sessions.where((s) {
       if (s.statut == SessionStatus.annulee) return false;
+      if (_session.isTeacherOnly) {
+        return _scheduleRepo.teacherMatches(
+            s.enseignantNom, _session.teacherName);
+      }
       if (activeClasse.isNotEmpty) {
         return s.classe.toLowerCase() == activeClasse.toLowerCase();
       }
@@ -468,7 +526,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
                       initialValue: category,
                       decoration:
                           const InputDecoration(labelText: 'Catégorie'),
-                      items: ReclamationCategory.values
+                      items: allowedCategories
                           .map((item) => DropdownMenuItem(
                               value: item,
                               child: Text(item.name.replaceAll('_', ' '))))
@@ -755,7 +813,10 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
                   icon: const Icon(Icons.cancel_outlined),
                   label: const Text('Annuler la réclamation'),
                 ),
-              if (_repo.role == 'ADMINISTRATEUR') ...[
+              if (_repo.role == 'ADMINISTRATEUR' ||
+                  _repo.role == 'RESPONSABLE_PEDAGOGIQUE' ||
+                  (_session.isTeacherOnly &&
+                      _isTeacherClassReclamation(item))) ...[
                 const SizedBox(height: 8),
                 ElevatedButton.icon(
                   onPressed: () => _staffResponse(item, false),
