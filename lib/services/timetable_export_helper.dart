@@ -4,10 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/course_schedule_models.dart';
-import 'api_config.dart';
 import 'browser_download_stub.dart'
     if (dart.library.html) 'browser_download_web.dart';
-import 'course_schedule_api_service.dart';
 import 'course_schedule_repository.dart';
 
 class TimetableExportHelper {
@@ -18,20 +16,6 @@ class TimetableExportHelper {
     DateTime? endDate,
     String format = 'pdf',
   }) async {
-    if (ApiConfig.isOnline) {
-      try {
-        return await CourseScheduleApiService().exportTimetableBytes(
-          isTeacher: isTeacher,
-          target: target,
-          startDate: startDate,
-          endDate: endDate,
-          format: format,
-        );
-      } catch (e) {
-        debugPrint('Export local (backend indisponible) : $e');
-      }
-    }
-
     final sessions = CourseScheduleRepository().getSessionsForExport(
       isTeacher: isTeacher,
       target: target,

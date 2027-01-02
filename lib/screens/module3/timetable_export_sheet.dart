@@ -50,7 +50,7 @@ class _TimetableExportSheetState extends State<TimetableExportSheet> {
 
   Future<void> _download() async {
     setState(() => _isExporting = true);
-    final weekEnd = widget.weekStart.add(const Duration(days: 5));
+    final weekEnd = widget.weekStart.add(const Duration(days: 7));
     try {
       final savedPath = await TimetableExportHelper.saveExportFile(
         isTeacher: _isTeacher,
@@ -88,9 +88,12 @@ class _TimetableExportSheetState extends State<TimetableExportSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final targets =
-        _isTeacher ? _repo.availableTeachers : _repo.availableClasses;
-    final weekEnd = widget.weekStart.add(const Duration(days: 5));
+    return AnimatedBuilder(
+      animation: _repo,
+      builder: (context, _) {
+        final targets =
+            _isTeacher ? _repo.availableTeachers : _repo.availableClasses;
+        final weekEnd = widget.weekStart.add(const Duration(days: 7));
 
     if (!UserSessionController().isStudentOnly &&
         !UserSessionController().isTeacherOnly &&
@@ -309,6 +312,8 @@ class _TimetableExportSheetState extends State<TimetableExportSheet> {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

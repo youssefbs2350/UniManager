@@ -158,6 +158,8 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
         forceTeacher ?? (_scope == PlanningScope.teacher);
     final String? initialTarget = target ??
         (isTeacher ? _selectedTeacher : _selectedClasse);
+    final startDay = DateTime(
+        _focusedDate.year, _focusedDate.month, _focusedDate.day);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -165,7 +167,7 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => TimetableExportSheet(
-        weekStart: _startOfWeek(_focusedDate),
+        weekStart: startDay,
         initialIsTeacher: isTeacher,
         initialTarget: initialTarget,
       ),
