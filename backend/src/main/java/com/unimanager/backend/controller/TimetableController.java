@@ -157,7 +157,10 @@ public class TimetableController {
             @RequestParam(required = false) String heureDebut,
             @RequestParam(required = false) String heureFin
     ) {
-        accessControl.requireScheduleManager(userRole, "consulter l'occupation des salles");
+        UserRole role = accessControl.resolveRole(userRole);
+        if (role == UserRole.ETUDIANT) {
+            throw new ForbiddenActionException("Accès refusé (ETUDIANT) : consultation de l'occupation des salles non autorisée.");
+        }
         return ResponseEntity.ok(sessionService.getRoomsHourlyAvailability(date, heureDebut, heureFin));
     }
 

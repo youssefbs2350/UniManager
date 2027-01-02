@@ -40,7 +40,11 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
       return const [_Module3Tab.planning];
     }
     if (_session.isTeacherOnly) {
-      return const [_Module3Tab.planning, _Module3Tab.courses];
+      return const [
+        _Module3Tab.planning,
+        _Module3Tab.courses,
+        _Module3Tab.rooms,
+      ];
     }
     return const [
       _Module3Tab.planning,
@@ -684,19 +688,35 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                     color: AppTheme.statusActive,
                   ),
                 ),
-                if (_session.canViewConflictsAndGenerate) ...[
+                if (_session.canViewConflictsAndGenerate ||
+                    _session.isTeacherOnly) ...[
                   const SizedBox(width: 10),
-                  Expanded(
-                    child: StatCard(
-                      title: 'Conflits',
-                      value: '${conflicts.length}',
-                      icon: Icons.warning_amber_rounded,
-                      color: conflicts.isEmpty
-                          ? AppTheme.statusGraduated
-                          : AppTheme.statusError,
-                      onTap: () => _openConflictsModal(conflicts),
-                    ),
-                  ),
+                  Builder(builder: (_) {
+                    final visibleConflicts = _session.isTeacherOnly
+                        ? conflicts
+                            .where((c) =>
+                                _repo.teacherMatches(
+                                    c.sessionA.enseignantNom,
+                                    _session.teacherName) ||
+                                _repo.teacherMatches(
+                                    c.sessionB.enseignantNom,
+                                    _session.teacherName))
+                            .toList()
+                        : conflicts;
+                    return Expanded(
+                      child: StatCard(
+                        title: _session.isTeacherOnly
+                            ? 'Mes Conflits'
+                            : 'Conflits',
+                        value: '${visibleConflicts.length}',
+                        icon: Icons.warning_amber_rounded,
+                        color: visibleConflicts.isEmpty
+                            ? AppTheme.statusGraduated
+                            : AppTheme.statusError,
+                        onTap: () => _openConflictsModal(visibleConflicts),
+                      ),
+                    );
+                  }),
                 ],
               ],
             ),

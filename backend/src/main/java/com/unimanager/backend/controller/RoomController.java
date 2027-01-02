@@ -1,7 +1,9 @@
 package com.unimanager.backend.controller;
 
+import com.unimanager.backend.config.ForbiddenActionException;
 import com.unimanager.backend.model.Room;
 import com.unimanager.backend.model.RoomType;
+import com.unimanager.backend.model.UserRole;
 import com.unimanager.backend.service.Module3AccessControl;
 import com.unimanager.backend.service.RoomService;
 import jakarta.validation.Valid;
@@ -32,7 +34,11 @@ public class RoomController {
             @RequestParam(required = false) String batiment,
             @RequestParam(required = false, defaultValue = "false") boolean includeArchived
     ) {
-        accessControl.requireScheduleManager(userRole, "consulter les salles");
+        UserRole role = accessControl.resolveRole(userRole);
+        if (role == UserRole.ETUDIANT) {
+            throw new ForbiddenActionException(
+                    "Accès refusé (ETUDIANT) : consultation des salles non autorisée.");
+        }
         return ResponseEntity.ok(roomService.getAllRooms(query, type, batiment, includeArchived));
     }
 
@@ -41,7 +47,11 @@ public class RoomController {
             @RequestHeader(value = "X-User-Role", required = false) String userRole,
             @PathVariable String id
     ) {
-        accessControl.requireScheduleManager(userRole, "consulter une salle");
+        UserRole role = accessControl.resolveRole(userRole);
+        if (role == UserRole.ETUDIANT) {
+            throw new ForbiddenActionException(
+                    "Accès refusé (ETUDIANT) : consultation d'une salle non autorisée.");
+        }
         return ResponseEntity.ok(roomService.getById(id));
     }
 

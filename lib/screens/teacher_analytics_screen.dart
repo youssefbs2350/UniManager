@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/teacher_model.dart';
 import '../services/teacher_repository.dart';
+import '../services/user_session_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/smart_assignment_sheet.dart';
 import '../widgets/stat_card.dart';
@@ -18,6 +19,7 @@ class TeacherAnalyticsScreen extends StatefulWidget {
 
 class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
   final TeacherRepository _repo = TeacherRepository();
+  final UserSessionController _session = UserSessionController();
   TeacherConflictType? _selectedTypeFilter;
   bool _isResolving = false;
   List<String> _resolutionLog = [];
@@ -31,39 +33,61 @@ class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
     return AnimatedBuilder(
       animation: _repo,
       builder: (context, _) {
-        final allConflicts = _repo.detectAllConflicts();
+        final rawConflicts = _repo.detectAllConflicts();
+        final allConflicts = _session.isTeacherOnly
+            ? rawConflicts
+                .where((c) => c.teacherName
+                    .toLowerCase()
+                    .contains(_session.teacherName.toLowerCase()))
+                .toList()
+            : rawConflicts;
         final filteredConflicts = _selectedTypeFilter == null
             ? allConflicts
             : allConflicts
                 .where((c) => c.type == _selectedTypeFilter)
                 .toList();
         final deptStats = _repo.getDepartmentWorkloadStats();
-        final sortedTeachers = List<Teacher>.from(_repo.activeDirectoryTeachers)
+        final visibleTeachers = _session.isTeacherOnly
+            ? _repo.activeDirectoryTeachers
+                .where((t) =>
+                    t.nomComplet.toLowerCase() ==
+                        _session.teacherName.toLowerCase() ||
+                    t.displayName.toLowerCase() ==
+                        _session.teacherName.toLowerCase())
+                .toList()
+            : _repo.activeDirectoryTeachers;
+        final sortedTeachers = List<Teacher>.from(visibleTeachers)
           ..sort((a, b) => b.workloadRatio.compareTo(a.workloadRatio));
 
         final occupancyPercent = (_repo.averageOccupancyRate * 100).round();
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Radar Conflits & Charges'),
+            title: Text(_session.isTeacherOnly
+                ? 'Mes Conflits & Charges'
+                : 'Radar Conflits & Charges'),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.auto_fix_high_rounded),
-                tooltip: 'Affectation Intelligente',
-                onPressed: () => SmartAssignmentSheet.show(context),
-              ),
+              if (!_session.isTeacherOnly)
+                IconButton(
+                  icon: const Icon(Icons.auto_fix_high_rounded),
+                  tooltip: 'Affectation Intelligente',
+                  onPressed: () => SmartAssignmentSheet.show(context),
+                ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: AppTheme.accentIndigo,
-            icon: const Icon(Icons.auto_fix_high_rounded, color: Colors.white),
-            label: const Text(
-              'Affectation IA',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-            onPressed: () => SmartAssignmentSheet.show(context),
-          ),
+          floatingActionButton: _session.isTeacherOnly
+              ? null
+              : FloatingActionButton.extended(
+                  backgroundColor: AppTheme.accentIndigo,
+                  icon: const Icon(Icons.auto_fix_high_rounded,
+                      color: Colors.white),
+                  label: const Text(
+                    'Affectation IA',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                  onPressed: () => SmartAssignmentSheet.show(context),
+                ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
             children: [
@@ -139,7 +163,7 @@ class _TeacherAnalyticsScreenState extends State<TeacherAnalyticsScreen> {
                       ),
                     ],
                   ),
-                  if (allConflicts.isNotEmpty)
+                  if (allConflicts.isNotEmpty && !_session.isTeacherOnly)
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.statusActive,

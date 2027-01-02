@@ -56,18 +56,22 @@ class CourseScheduleRepository extends ChangeNotifier {
       if (session.isTeacherOnly) {
         final results = await Future.wait([
           _api.fetchSubjects(),
+          _api.fetchRooms(),
           _api.fetchCourses(),
           _api.fetchSessions(),
         ]);
         _subjects
           ..clear()
           ..addAll(results[0] as List<SubjectModel>);
+        _rooms
+          ..clear()
+          ..addAll(results[1] as List<RoomModel>);
         _courses
           ..clear()
-          ..addAll(results[1] as List<CourseModel>);
+          ..addAll(results[2] as List<CourseModel>);
         _sessions
           ..clear()
-          ..addAll(results[2] as List<ScheduleSessionModel>);
+          ..addAll(results[3] as List<ScheduleSessionModel>);
         return;
       }
 
