@@ -96,9 +96,10 @@ public class ReclamationService {
 
     public Reclamation create(ReclamationCreateRequest request, String userId, String role, String requesterName) {
         requireIdentity(userId);
-        if (isTeacherRole(role) && request.category() == ReclamationCategory.NOTES) {
+        if (isTeacherRole(role) && (request.category() == ReclamationCategory.NOTES
+                || request.category() == ReclamationCategory.ABSENCES)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Un enseignant ne peut pas créer une réclamation de note ; il peut soumettre une demande administrative, d'emploi du temps ou autre.");
+                    "Un enseignant ne peut pas créer une réclamation étudiante (notes/absences) ; il peut uniquement soumettre une demande administrative, d'emploi du temps ou autre.");
         }
         Reclamation reclamation = new Reclamation();
         reclamation.setReference(generateReference());
