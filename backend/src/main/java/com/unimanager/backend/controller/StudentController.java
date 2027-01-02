@@ -5,6 +5,7 @@ import com.unimanager.backend.model.Student;
 import com.unimanager.backend.model.StudentDocument;
 import com.unimanager.backend.model.StudentStatus;
 import com.unimanager.backend.model.StudentType;
+import com.unimanager.backend.service.Module3AccessControl;
 import com.unimanager.backend.service.StudentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -20,9 +21,11 @@ import java.util.Map;
 public class StudentController {
 
     private final StudentService studentService;
+    private final Module3AccessControl accessControl;
 
-    public StudentController(StudentService studentService) {
+    public StudentController(StudentService studentService, Module3AccessControl accessControl) {
         this.studentService = studentService;
+        this.accessControl = accessControl;
     }
 
     @GetMapping
@@ -48,17 +51,28 @@ public class StudentController {
     }
 
     @PostMapping
-    public ResponseEntity<Student> createStudent(@Valid @RequestBody Student student) {
+    public ResponseEntity<Student> createStudent(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @Valid @RequestBody Student student) {
+        accessControl.requireScheduleManager(userRole, "créer un dossier étudiant");
         return ResponseEntity.status(HttpStatus.CREATED).body(studentService.createStudent(student));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Student> updateStudent(@PathVariable String id, @Valid @RequestBody Student student) {
+    public ResponseEntity<Student> updateStudent(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable String id,
+            @Valid @RequestBody Student student) {
+        accessControl.requireScheduleManager(userRole, "modifier un dossier étudiant");
         return ResponseEntity.ok(studentService.updateStudent(id, student));
     }
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<Student> updateStatus(@PathVariable String id, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<Student> updateStatus(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable String id,
+            @RequestBody Map<String, String> payload) {
+        accessControl.requireScheduleManager(userRole, "modifier le statut d'un étudiant");
         String statusValue = payload.get("statut");
         if (statusValue == null) {
             throw new IllegalArgumentException("Le champ 'statut' est requis.");
@@ -69,13 +83,21 @@ public class StudentController {
     }
 
     @PatchMapping("/{id}/archive")
-    public ResponseEntity<Student> archiveStudent(@PathVariable String id, @RequestBody Map<String, Boolean> payload) {
+    public ResponseEntity<Student> archiveStudent(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable String id,
+            @RequestBody Map<String, Boolean> payload) {
+        accessControl.requireScheduleManager(userRole, "archiver un dossier étudiant");
         boolean archived = Boolean.TRUE.equals(payload.get("archived"));
         return ResponseEntity.ok(studentService.toggleArchive(id, archived));
     }
 
     @PostMapping("/{id}/academic-results")
-    public ResponseEntity<Student> applyAnnualResult(@PathVariable String id, @RequestBody AcademicRecord record) {
+    public ResponseEntity<Student> applyAnnualResult(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable String id,
+            @RequestBody AcademicRecord record) {
+        accessControl.requireScheduleManager(userRole, "publier un résultat annuel");
         return ResponseEntity.ok(studentService.applyAnnualResult(id, record));
     }
 
@@ -85,12 +107,19 @@ public class StudentController {
     }
 
     @DeleteMapping("/{id}/documents/{docId}")
-    public ResponseEntity<Student> deleteDocument(@PathVariable String id, @PathVariable String docId) {
+    public ResponseEntity<Student> deleteDocument(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable String id,
+            @PathVariable String docId) {
+        accessControl.requireScheduleManager(userRole, "supprimer un document étudiant");
         return ResponseEntity.ok(studentService.deleteDocument(id, docId));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteStudent(@PathVariable String id) {
+    public ResponseEntity<Void> deleteStudent(
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable String id) {
+        accessControl.requireScheduleManager(userRole, "supprimer un dossier étudiant");
         studentService.deleteStudent(id);
         return ResponseEntity.noContent().build();
     }
