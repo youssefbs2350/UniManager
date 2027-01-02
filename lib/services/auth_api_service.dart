@@ -74,7 +74,7 @@ class AuthApiService {
           headers: _deviceHeaders,
           body: jsonEncode({'email': email.trim(), 'password': password}),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthApiResult.fromJson(
@@ -92,7 +92,7 @@ class AuthApiService {
           headers: _deviceHeaders,
           body: jsonEncode({'email': email.trim(), 'code': code.trim()}),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthApiResult.fromJson(
@@ -110,7 +110,7 @@ class AuthApiService {
           headers: _deviceHeaders,
           body: jsonEncode({'refreshToken': refreshToken}),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthApiResult.fromJson(
@@ -149,7 +149,7 @@ class AuthApiService {
               'matricule': matricule.trim(),
           }),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthApiResult.fromJson(
@@ -167,7 +167,7 @@ class AuthApiService {
           headers: _deviceHeaders,
           body: jsonEncode({'email': email.trim(), 'code': code.trim()}),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthApiResult.fromJson(
@@ -181,7 +181,7 @@ class AuthApiService {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/resend-verification');
     final response = await http
         .post(uri, headers: ApiConfig.headers, body: jsonEncode({'email': email.trim()}))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -198,7 +198,7 @@ class AuthApiService {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/forgot-password');
     final response = await http
         .post(uri, headers: ApiConfig.headers, body: jsonEncode({'email': email.trim()}))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -227,7 +227,7 @@ class AuthApiService {
             'newPassword': newPassword,
           }),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(_extractError(response.body, response.statusCode));
@@ -236,7 +236,7 @@ class AuthApiService {
 
   Future<AuthUser> fetchCurrentUser() async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/me');
-    final response = await http.get(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.get(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -263,7 +263,7 @@ class AuthApiService {
             'departement': departement?.trim(),
           }),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -294,7 +294,7 @@ class AuthApiService {
           headers: ApiConfig.headers,
           body: jsonEncode({'avatarFileId': avatarFileId}),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -313,7 +313,7 @@ class AuthApiService {
           headers: ApiConfig.headers,
           body: jsonEncode({'currentPassword': currentPassword, 'newPassword': newPassword}),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(_extractError(response.body, response.statusCode));
@@ -322,7 +322,7 @@ class AuthApiService {
 
   Future<({String secret, String otpauthUri})> setupTwoFactor() async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/2fa/setup');
-    final response = await http.post(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.post(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -335,7 +335,7 @@ class AuthApiService {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/2fa/enable');
     final response = await http
         .post(uri, headers: ApiConfig.headers, body: jsonEncode({'code': code.trim()}))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -345,7 +345,7 @@ class AuthApiService {
 
   Future<AuthUser> disableTwoFactor() async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/2fa/disable');
-    final response = await http.post(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.post(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -355,7 +355,7 @@ class AuthApiService {
 
   Future<List<UserSessionInfo>> fetchSessions() async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/sessions');
-    final response = await http.get(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.get(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
@@ -366,7 +366,7 @@ class AuthApiService {
 
   Future<void> revokeSession(String sessionId) async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/sessions/$sessionId');
-    final response = await http.delete(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.delete(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(_extractError(response.body, response.statusCode));
@@ -375,7 +375,7 @@ class AuthApiService {
 
   Future<void> revokeAllSessions() async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/sessions/revoke-all');
-    final response = await http.post(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.post(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(_extractError(response.body, response.statusCode));
@@ -389,7 +389,7 @@ class AuthApiService {
 
     final uri = Uri.parse('${ApiConfig.authEndpoint}/users')
         .replace(queryParameters: params.isEmpty ? null : params);
-    final response = await http.get(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.get(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -403,7 +403,7 @@ class AuthApiService {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/users/$userId/status');
     final response = await http
         .patch(uri, headers: ApiConfig.headers, body: jsonEncode({'active': active}))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -413,7 +413,7 @@ class AuthApiService {
 
   Future<AuthUser> unlockUser(String userId) async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/users/$userId/unlock');
-    final response = await http.post(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.post(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -425,7 +425,7 @@ class AuthApiService {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/users/$userId/role');
     final response = await http
         .patch(uri, headers: ApiConfig.headers, body: jsonEncode({'role': role.apiValue}))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return AuthUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -456,7 +456,7 @@ class AuthApiService {
 
   Future<void> deleteUser(String userId) async {
     final uri = Uri.parse('${ApiConfig.authEndpoint}/users/$userId');
-    final response = await http.delete(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.delete(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(_extractError(response.body, response.statusCode));
@@ -469,7 +469,7 @@ class AuthApiService {
     if (query != null && query.trim().isNotEmpty) params['query'] = query.trim();
     final uri = Uri.parse('${ApiConfig.authEndpoint}/audit-logs')
         .replace(queryParameters: params.isEmpty ? null : params);
-    final response = await http.get(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.get(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
@@ -480,7 +480,7 @@ class AuthApiService {
 
   Future<List<Filiere>> fetchFilieres() async {
     final uri = Uri.parse(ApiConfig.filieresEndpoint);
-    final response = await http.get(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.get(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
       return list.map((e) => Filiere.fromJson(e as Map<String, dynamic>)).toList();
@@ -492,7 +492,7 @@ class AuthApiService {
     final uri = Uri.parse(ApiConfig.filieresEndpoint);
     final response = await http
         .post(uri, headers: ApiConfig.headers, body: jsonEncode(filiere.toJson()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return Filiere.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -504,7 +504,7 @@ class AuthApiService {
     final uri = Uri.parse('${ApiConfig.filieresEndpoint}/${filiere.id}');
     final response = await http
         .put(uri, headers: ApiConfig.headers, body: jsonEncode(filiere.toJson()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return Filiere.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
@@ -514,7 +514,7 @@ class AuthApiService {
 
   Future<void> deleteFiliere(String id) async {
     final uri = Uri.parse('${ApiConfig.filieresEndpoint}/$id');
-    final response = await http.delete(uri, headers: ApiConfig.headers).timeout(const Duration(seconds: 5));
+    final response = await http.delete(uri, headers: ApiConfig.headers).timeout(ApiConfig.requestTimeout);
     _checkUnauthorized(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(_extractError(response.body, response.statusCode));

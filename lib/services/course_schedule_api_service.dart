@@ -17,7 +17,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse(ApiConfig.subjectsEndpoint);
     final res = await http
         .get(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
       return data
@@ -32,7 +32,7 @@ class CourseScheduleApiService {
     final res = await http
         .post(uri,
             headers: ApiConfig.headers, body: jsonEncode(subject.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return SubjectModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -44,7 +44,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse('${ApiConfig.subjectsEndpoint}/${subject.id}');
     final res = await http
         .put(uri, headers: ApiConfig.headers, body: jsonEncode(subject.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return SubjectModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -56,7 +56,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse('${ApiConfig.subjectsEndpoint}/$id');
     final res = await http
         .delete(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw ApiBusinessException(_extractError(res.body, res.statusCode));
     }
@@ -68,7 +68,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse(ApiConfig.roomsEndpoint);
     final res = await http
         .get(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
       return data
@@ -82,7 +82,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse(ApiConfig.roomsEndpoint);
     final res = await http
         .post(uri, headers: ApiConfig.headers, body: jsonEncode(room.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return RoomModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -94,7 +94,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse('${ApiConfig.roomsEndpoint}/${room.id}');
     final res = await http
         .put(uri, headers: ApiConfig.headers, body: jsonEncode(room.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return RoomModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -106,7 +106,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse('${ApiConfig.roomsEndpoint}/$id');
     final res = await http
         .delete(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw ApiBusinessException(_extractError(res.body, res.statusCode));
     }
@@ -118,7 +118,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse(ApiConfig.coursesEndpoint);
     final res = await http
         .get(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
       return data
@@ -132,7 +132,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse(ApiConfig.coursesEndpoint);
     final res = await http
         .post(uri, headers: ApiConfig.headers, body: jsonEncode(course.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return CourseModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -144,7 +144,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse('${ApiConfig.coursesEndpoint}/${course.id}');
     final res = await http
         .put(uri, headers: ApiConfig.headers, body: jsonEncode(course.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return CourseModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -156,7 +156,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse('${ApiConfig.coursesEndpoint}/$id');
     final res = await http
         .delete(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw ApiBusinessException(_extractError(res.body, res.statusCode));
     }
@@ -184,7 +184,7 @@ class CourseScheduleApiService {
         .replace(queryParameters: queryParams.isEmpty ? null : queryParams);
     final res = await http
         .get(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
       return data
@@ -201,7 +201,7 @@ class CourseScheduleApiService {
     final res = await http
         .post(uri,
             headers: ApiConfig.headers, body: jsonEncode(session.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return ScheduleSessionModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -215,7 +215,7 @@ class CourseScheduleApiService {
         Uri.parse('${ApiConfig.timetableEndpoint}/sessions/${session.id}');
     final res = await http
         .put(uri, headers: ApiConfig.headers, body: jsonEncode(session.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return ScheduleSessionModel.fromMap(
           Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes))));
@@ -227,7 +227,7 @@ class CourseScheduleApiService {
     final uri = Uri.parse('${ApiConfig.timetableEndpoint}/sessions/$id');
     final res = await http
         .delete(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw ApiBusinessException(_extractError(res.body, res.statusCode));
     }
@@ -246,7 +246,7 @@ class CourseScheduleApiService {
     final res = await http
         .post(uri,
             headers: ApiConfig.headers, body: jsonEncode(candidate.toMap()))
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return Map<String, dynamic>.from(
           jsonDecode(utf8.decode(res.bodyBytes)));
@@ -302,7 +302,7 @@ class CourseScheduleApiService {
         .replace(queryParameters: params);
     final res = await http
         .get(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return Map<String, dynamic>.from(
           jsonDecode(utf8.decode(res.bodyBytes)));

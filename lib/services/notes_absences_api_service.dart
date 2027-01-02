@@ -5,7 +5,7 @@ import 'api_config.dart';
 import 'student_api_service.dart';
 
 class NotesAbsencesApiService {
-  static const Duration _timeout = Duration(seconds: 6);
+  static const Duration _timeout = ApiConfig.requestTimeout;
 
   String _extractError(http.Response response, String fallback) {
     if (response.body.isNotEmpty) {

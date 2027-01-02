@@ -95,7 +95,7 @@ public class TeacherController {
             @PathVariable String id,
             @Valid @RequestBody Teacher teacher
     ) {
-        accessControl.requireAdmin(userRole, "modifier un enseignant");
+        accessControl.requireScheduleManager(userRole, "modifier un enseignant");
         return ResponseEntity.ok(teacherService.updateTeacher(id, teacher));
     }
 

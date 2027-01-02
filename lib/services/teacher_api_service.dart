@@ -16,7 +16,7 @@ class TeacherApiService {
         '${ApiConfig.teachersEndpoint}?includeArchived=$includeArchived');
     final response = await http
         .get(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
@@ -37,7 +37,7 @@ class TeacherApiService {
           headers: ApiConfig.headers,
           body: jsonEncode(teacher.toMap()),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return Teacher.fromMap(
@@ -56,7 +56,7 @@ class TeacherApiService {
           headers: ApiConfig.headers,
           body: jsonEncode(teacher.toMap()),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return Teacher.fromMap(
@@ -71,7 +71,7 @@ class TeacherApiService {
     final uri = Uri.parse('${ApiConfig.teachersEndpoint}/$id');
     final response = await http
         .delete(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(

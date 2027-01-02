@@ -41,7 +41,7 @@ class StudentApiService {
           headers: ApiConfig.headers,
           body: jsonEncode(_toSpringJson(student)),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -58,7 +58,7 @@ class StudentApiService {
           headers: ApiConfig.headers,
           body: jsonEncode(_toSpringJson(student)),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -78,7 +78,7 @@ class StudentApiService {
             if (suspensionReason != null) 'suspensionReason': suspensionReason,
           }),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -95,7 +95,7 @@ class StudentApiService {
           headers: ApiConfig.headers,
           body: jsonEncode({'archived': archived}),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -112,7 +112,7 @@ class StudentApiService {
           headers: ApiConfig.headers,
           body: jsonEncode(record.toMap()),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -160,7 +160,7 @@ class StudentApiService {
           headers: ApiConfig.headers,
           body: jsonEncode(doc.toMap()),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -174,7 +174,7 @@ class StudentApiService {
         Uri.parse('${ApiConfig.studentsEndpoint}/$studentId/documents/$docId');
     final response = await http
         .delete(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return _fromSpringJson(jsonDecode(utf8.decode(response.bodyBytes)));
@@ -187,7 +187,7 @@ class StudentApiService {
     final uri = Uri.parse('${ApiConfig.studentsEndpoint}/$id');
     final response = await http
         .delete(uri, headers: ApiConfig.headers)
-        .timeout(const Duration(seconds: 5));
+        .timeout(ApiConfig.requestTimeout);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiBusinessException(_extractError(response.body, response.statusCode));

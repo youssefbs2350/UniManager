@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import '../services/auth_repository.dart';
+import '../services/course_schedule_repository.dart';
+import '../services/notes_absences_repository.dart';
+import '../services/student_repository.dart';
+import '../services/teacher_repository.dart';
 import '../services/user_session_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
@@ -31,7 +35,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _enforceRoleLandingTab();
     _sessionController.addListener(_onSessionRoleChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _authRepo.refreshFilieres();
+      if (!mounted) return;
+      _authRepo.refreshFilieres();
+      StudentRepository().syncWithBackend();
+      TeacherRepository().syncWithBackend();
+      CourseScheduleRepository().syncAllWithBackend();
+      NotesAbsencesRepository().syncWithBackend();
     });
   }
 

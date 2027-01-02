@@ -26,7 +26,7 @@ class ReclamationApiService {
     if (category != null) params['category'] = category.name;
     if (priority != null) params['priority'] = priority.name;
     final uri = Uri.parse(ApiConfig.reclamationsEndpoint).replace(queryParameters: params);
-    final response = await http.get(uri, headers: headers(userId: userId, role: role)).timeout(const Duration(seconds: 8));
+    final response = await http.get(uri, headers: headers(userId: userId, role: role)).timeout(ApiConfig.requestTimeout);
     return _list(response, (json) => ReclamationModel.fromJson(json));
   }
 
@@ -35,7 +35,7 @@ class ReclamationApiService {
       Uri.parse(ApiConfig.reclamationsEndpoint),
       headers: headers(userId: userId, role: role, name: reclamation.requesterName),
       body: jsonEncode(reclamation.toCreateJson()),
-    ).timeout(const Duration(seconds: 8));
+    ).timeout(ApiConfig.requestTimeout);
     return _object(response, ReclamationModel.fromJson);
   }
 
@@ -44,7 +44,7 @@ class ReclamationApiService {
       Uri.parse('${ApiConfig.reclamationsEndpoint}/$id'),
       headers: headers(userId: userId, role: 'ETUDIANT', name: reclamation.requesterName),
       body: jsonEncode(reclamation.toCreateJson()),
-    ).timeout(const Duration(seconds: 8));
+    ).timeout(ApiConfig.requestTimeout);
     return _object(response, ReclamationModel.fromJson);
   }
 
@@ -54,7 +54,7 @@ class ReclamationApiService {
       Uri.parse('${ApiConfig.reclamationsEndpoint}/$id/$action'),
       headers: headers(userId: userId, role: role, name: name),
       body: jsonEncode(payload),
-    ).timeout(const Duration(seconds: 8));
+    ).timeout(ApiConfig.requestTimeout);
     return _object(response, ReclamationModel.fromJson);
   }
 
@@ -64,23 +64,23 @@ class ReclamationApiService {
       Uri.parse('${ApiConfig.reclamationsEndpoint}/$id/${requestInfo ? 'request-information' : 'responses'}'),
       headers: headers(userId: userId, role: role, name: name),
       body: jsonEncode({'message': message, 'additionalInfoRequest': requestInfo}),
-    ).timeout(const Duration(seconds: 8));
+    ).timeout(ApiConfig.requestTimeout);
     return _object(response, ReclamationResponseModel.fromJson);
   }
 
   Future<List<ReclamationResponseModel>> responses(String id, {required String userId, required String role}) async =>
       _list(await http.get(Uri.parse('${ApiConfig.reclamationsEndpoint}/$id/responses'),
-          headers: headers(userId: userId, role: role)).timeout(const Duration(seconds: 8)),
+          headers: headers(userId: userId, role: role)).timeout(ApiConfig.requestTimeout),
           (json) => ReclamationResponseModel.fromJson(json));
 
   Future<List<ReclamationHistoryModel>> history(String id, {required String userId, required String role}) async =>
       _list(await http.get(Uri.parse('${ApiConfig.reclamationsEndpoint}/$id/history'),
-          headers: headers(userId: userId, role: role)).timeout(const Duration(seconds: 8)),
+          headers: headers(userId: userId, role: role)).timeout(ApiConfig.requestTimeout),
           (json) => ReclamationHistoryModel.fromJson(json));
 
   Future<Map<String, dynamic>> stats({required String userId, required String role}) async {
     final response = await http.get(Uri.parse('${ApiConfig.reclamationsEndpoint}/stats'),
-        headers: headers(userId: userId, role: role)).timeout(const Duration(seconds: 8));
+        headers: headers(userId: userId, role: role)).timeout(ApiConfig.requestTimeout);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     }
@@ -89,7 +89,7 @@ class ReclamationApiService {
 
   Future<List<ReclamationNotificationModel>> notifications({required String userId}) async =>
       _list(await http.get(Uri.parse('${ApiConfig.reclamationsEndpoint}/notifications'),
-          headers: headers(userId: userId, role: 'ETUDIANT')).timeout(const Duration(seconds: 8)),
+          headers: headers(userId: userId, role: 'ETUDIANT')).timeout(ApiConfig.requestTimeout),
           (json) => ReclamationNotificationModel.fromJson(json));
 
   Future<Map<String, String>> uploadAttachment(Uint8List bytes, String fileName) async {

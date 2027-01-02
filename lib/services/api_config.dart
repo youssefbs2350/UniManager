@@ -13,6 +13,9 @@ class ApiConfig {
   /// Port unifié du serveur Spring Boot (8081 pour éviter le conflit avec Oracle sur 8080)
   static const int port = 8081;
 
+  /// Timeout réseau adapté aux hébergements Cloud (démarrage à froid Render + MongoDB Atlas)
+  static const Duration requestTimeout = Duration(seconds: 30);
+
   /// URL de production injectée au build (--dart-define=API_BASE_URL=https://.../api)
   static const String envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
