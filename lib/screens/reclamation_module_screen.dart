@@ -52,9 +52,36 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
     };
   }
 
+  Set<String> get _teacherAllowedSubjects {
+    if (!_session.isTeacherOnly) return {};
+    return {
+      for (final s in _scheduleRepo.sessions)
+        if (_scheduleRepo.teacherMatches(s.enseignantNom, _session.teacherName) &&
+            s.matiereLibelle.isNotEmpty)
+          s.matiereLibelle.toLowerCase(),
+      for (final c in _scheduleRepo.courses)
+        if (_scheduleRepo.teacherMatches(c.enseignantNom, _session.teacherName) &&
+            c.matiereLibelle.isNotEmpty)
+          c.matiereLibelle.toLowerCase(),
+    };
+  }
+
   bool _isTeacherClassReclamation(ReclamationModel item) {
     if (!_session.isTeacherOnly) return false;
+    // Un enseignant ne traite pas sa propre demande envoyée à l'administration
+    if (item.requesterId == _repo.userId ||
+        item.requesterName.toLowerCase() ==
+            _session.teacherName.toLowerCase()) {
+      return false;
+    }
     final classes = _teacherAllowedClasses;
+    final subjects = _teacherAllowedSubjects;
+    if (item.matiereNom != null &&
+        item.matiereNom!.isNotEmpty &&
+        subjects.isNotEmpty &&
+        !subjects.contains(item.matiereNom!.toLowerCase())) {
+      return false;
+    }
     if (item.classe != null &&
         classes.any((c) => c.toLowerCase() == item.classe!.toLowerCase())) {
       return true;
@@ -95,7 +122,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
           final isOwn = item.requesterId == _repo.userId ||
               item.requesterName.toLowerCase() ==
                   _session.teacherName.toLowerCase();
-          if (!isOwn && !_isTeacherClassReclamation(item)) return false;
+          if (!isOwn) return false;
         }
       }
       final matchesQuery = query.isEmpty ||
@@ -410,9 +437,11 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
     final objet = TextEditingController();
     final description = TextEditingController();
     final allowedCategories = _session.isTeacherOnly
-        ? ReclamationCategory.values
-            .where((c) => c != ReclamationCategory.NOTES)
-            .toList()
+        ? const [
+            ReclamationCategory.ADMINISTRATIF,
+            ReclamationCategory.EMPLOI_DU_TEMPS,
+            ReclamationCategory.AUTRE,
+          ]
         : ReclamationCategory.values;
     ReclamationCategory category = allowedCategories.first;
     ReclamationPriority priority = ReclamationPriority.NORMALE;
@@ -468,10 +497,11 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final isNoteCategory = category == ReclamationCategory.NOTES;
-          final isScheduleOrAbsenceCategory =
-              category == ReclamationCategory.ABSENCES ||
-                  category == ReclamationCategory.EMPLOI_DU_TEMPS;
+          final isNoteCategory =
+              !_session.isTeacherOnly && category == ReclamationCategory.NOTES;
+          final isScheduleOrAbsenceCategory = !_session.isTeacherOnly &&
+              (category == ReclamationCategory.ABSENCES ||
+                  category == ReclamationCategory.EMPLOI_DU_TEMPS);
 
           final filteredNotes = selectedSubject == null
               ? studentNotes
@@ -495,14 +525,35 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
           }
 
           return AlertDialog(
-            title: const Text('Nouvelle réclamation'),
+            title: Text(_session.isTeacherOnly
+                ? 'Demande à l\'Administration / Scolarité'
+                : 'Nouvelle réclamation'),
             content: SizedBox(
               width: 440,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (activeClasse.isNotEmpty)
+                    if (_session.isTeacherOnly)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.secondaryCyan.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Demande professionnelle destinée à l\'Administration ou à la Scolarité.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.secondaryCyan,
+                          ),
+                        ),
+                      )
+                    else if (activeClasse.isNotEmpty)
                       Container(
                         width: double.infinity,
                         margin: const EdgeInsets.only(bottom: 12),

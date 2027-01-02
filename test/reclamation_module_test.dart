@@ -84,6 +84,7 @@ void main() {
 
     expect(find.text('Note concernée (mes notes)'), findsNothing);
     expect(find.text('NOTES'), findsNothing);
+    expect(find.text('Demande à l\'Administration / Scolarité'), findsOneWidget);
 
     await tester.tap(find.text('Annuler'));
     await tester.pumpAndSettle();

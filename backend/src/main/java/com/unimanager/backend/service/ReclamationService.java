@@ -67,8 +67,15 @@ public class ReclamationService {
         String normalized = role.trim().toUpperCase();
         return normalized.equals("ADMINISTRATEUR")
                 || normalized.equals("ADMIN")
+                || normalized.equals("RESPONSABLE_PEDAGOGIQUE")
+                || normalized.equals("SCOLARITE")
+                || normalized.equals("ENSEIGNANT")
                 || normalized.equals("RESPONSABLE_RECLAMATIONS")
                 || normalized.equals("STAFF");
+    }
+
+    private boolean isTeacherRole(String role) {
+        return role != null && role.trim().equalsIgnoreCase("ENSEIGNANT");
     }
 
     private void requireIdentity(String userId) {
@@ -89,6 +96,10 @@ public class ReclamationService {
 
     public Reclamation create(ReclamationCreateRequest request, String userId, String role, String requesterName) {
         requireIdentity(userId);
+        if (isTeacherRole(role) && request.category() == ReclamationCategory.NOTES) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Un enseignant ne peut pas créer une réclamation de note ; il peut soumettre une demande administrative, d'emploi du temps ou autre.");
+        }
         Reclamation reclamation = new Reclamation();
         reclamation.setReference(generateReference());
         reclamation.setObjet(request.objet().trim());
@@ -226,7 +237,7 @@ public class ReclamationService {
 
     public Reclamation update(String id, ReclamationCreateRequest request, String userId, String role, String actorName) {
         Reclamation reclamation = getAccessible(id, userId, role);
-        if (isStaff(role)) {
+        if (!userId.equals(reclamation.getRequesterId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seul le demandeur peut modifier sa réclamation");
         }
         if (reclamation.getStatus() != ReclamationStatus.EN_ATTENTE) {
@@ -245,7 +256,7 @@ public class ReclamationService {
 
     public Reclamation cancel(String id, String justification, String userId, String role, String actorName) {
         Reclamation reclamation = getAccessible(id, userId, role);
-        if (isStaff(role)) {
+        if (!userId.equals(reclamation.getRequesterId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seul le demandeur peut annuler sa réclamation");
         }
         if (reclamation.getStatus() != ReclamationStatus.EN_ATTENTE) {
