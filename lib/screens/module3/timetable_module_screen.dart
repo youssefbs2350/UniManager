@@ -655,19 +655,6 @@ class _TimetableModuleScreenState extends State<TimetableModuleScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (isRestrictedRole)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(0, 32),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: const Icon(Icons.download_rounded, size: 16),
-                      label: const Text('PDF/CSV',
-                          style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold)),
-                      onPressed: () => _openExportSheet(),
-                    ),
                 ],
               ),
             ),

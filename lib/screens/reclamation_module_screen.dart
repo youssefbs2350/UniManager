@@ -35,7 +35,8 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: _session.isStudentOnly ? 1 : 2, vsync: this);
+    final showTreatTab = !_session.isStudentOnly && !_session.isTeacherOnly;
+    _tabs = TabController(length: showTreatTab ? 2 : 1, vsync: this);
     _repo.seedIfEmpty();
     _repo.sync();
   }
@@ -83,7 +84,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
             title: const Text('Gestion des Réclamations'),
             bottom: TabBar(
               controller: _tabs,
-              tabs: _session.isStudentOnly
+              tabs: (_session.isStudentOnly || _session.isTeacherOnly)
                   ? const [
                       Tab(
                           icon: Icon(Icons.inbox_outlined),
@@ -132,7 +133,7 @@ class _ReclamationModuleScreenState extends State<ReclamationModuleScreen>
               constraints: const BoxConstraints(maxWidth: 1380),
               child: TabBarView(
                 controller: _tabs,
-                children: _session.isStudentOnly
+                children: (_session.isStudentOnly || _session.isTeacherOnly)
                     ? [_buildList(items)]
                     : [
                         _buildList(items),

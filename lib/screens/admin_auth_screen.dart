@@ -33,7 +33,8 @@ class _AdminAuthScreenState extends State<AdminAuthScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController =
+        TabController(length: _authRepo.isAdmin ? 4 : 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _authRepo.refreshSessions();
@@ -621,15 +622,24 @@ class _AdminAuthScreenState extends State<AdminAuthScreen>
             bottom: TabBar(
               controller: _tabController,
               isScrollable: true,
-              tabs: const [
-                Tab(icon: Icon(Icons.person_outline), text: 'Mon Profil'),
-                Tab(
-                  icon: Icon(Icons.admin_panel_settings_outlined),
-                  text: 'Comptes',
-                ),
-                Tab(icon: Icon(Icons.analytics_outlined), text: 'Filières & KPIs'),
-                Tab(icon: Icon(Icons.security_outlined), text: 'Audit'),
-              ],
+              tabs: _authRepo.isAdmin
+                  ? const [
+                      Tab(icon: Icon(Icons.person_outline), text: 'Mon Profil'),
+                      Tab(
+                        icon: Icon(Icons.admin_panel_settings_outlined),
+                        text: 'Comptes',
+                      ),
+                      Tab(
+                          icon: Icon(Icons.analytics_outlined),
+                          text: 'Filières & KPIs'),
+                      Tab(icon: Icon(Icons.security_outlined), text: 'Audit'),
+                    ]
+                  : const [
+                      Tab(icon: Icon(Icons.person_outline), text: 'Mon Profil'),
+                      Tab(
+                          icon: Icon(Icons.analytics_outlined),
+                          text: 'Filières & KPIs'),
+                    ],
             ),
           ),
           body: user == null
@@ -646,12 +656,17 @@ class _AdminAuthScreenState extends State<AdminAuthScreen>
                     constraints: const BoxConstraints(maxWidth: 1380),
                     child: TabBarView(
                       controller: _tabController,
-                      children: [
-                        _buildProfileTab(user),
-                        _buildAccountsTab(),
-                        _buildFilieresAndKpisTab(),
-                        _buildAuditTab(),
-                      ],
+                      children: _authRepo.isAdmin
+                          ? [
+                              _buildProfileTab(user),
+                              _buildAccountsTab(),
+                              _buildFilieresAndKpisTab(),
+                              _buildAuditTab(),
+                            ]
+                          : [
+                              _buildProfileTab(user),
+                              _buildFilieresAndKpisTab(),
+                            ],
                     ),
                   ),
                 ),
